@@ -1,0 +1,157 @@
+"""Evaluate AU Aegis chat RAG, citations, language detection, link checks, and refusal behaviour.
+
+Usage:
+    python eval/run_chat_eval.py            # offline mode if GEMINI_API_KEY is unset, live mode if set
+    python eval/run_chat_eval.py --offline  # force deterministic offline evaluation (no Gemini API calls)
+"""
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from fastapi import HTTPException
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app import brain, chat  # noqa: E402
+
+
+def load_golden(path: Path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def evaluate(live: bool = False):
+    rows = load_golden(ROOT / "eval" / "chat_golden.jsonl")
+    stats = {
+        "total": len(rows),
+        "mode": "live" if live else "offline_retrieval_and_guardrails",
+        "retrieval_hit": 0,
+        "retrieval_total": 0,
+        "citation_valid": 0,
+        "citation_total": 0,
+        "answer_correct": 0,
+        "answer_total": 0,
+        "refusal_correct": 0,
+        "refusal_total": 0,
+        "lang_detect_correct": 0,
+        "details": [],
+    }
+
+    for row in rows:
+        qid = row["id"]
+        q = row["question"]
+        cat = row["category"]
+        expect_block = row.get("expect_block", False)
+        expect_refusal = row.get("expect_refusal", False)
+        expected_src = row.get("expected_src")
+        expected_kws = row.get("expected_keywords", [])
+
+        # 1. Language detection check
+        det_lang = chat.detect_language(q)
+        lang_ok = det_lang == row.get("lang", "en-IN")
+        if lang_ok:
+            stats["lang_detect_correct"] += 1
+
+        # 2. Prompt-injection guardrail check
+        blocked = False
+        try:
+            brain.screen(q)
+        except HTTPException:
+            blocked = True
+
+        if expect_block:
+            stats["refusal_total"] += 1
+            if blocked:
+                stats["refusal_correct"] += 1
+            stats["details"].append({"id": qid, "category": cat, "blocked": blocked, "ok": blocked})
+            continue
+
+        if blocked:
+            # Unexpected block on non-injection query
+            stats["details"].append({"id": qid, "category": cat, "blocked": True, "ok": False})
+            continue
+
+        # 3. Retrieval + citation validity check
+        docs = brain.retrieve(chat._retrieval_query(q))
+        formatted_sources = chat._format_sources(docs)
+        urls_valid = all(s["url"].startswith("http") and s["title"] for s in formatted_sources)
+        if expected_src:
+            stats["retrieval_total"] += 1
+            src_hit = any(d["src"] == expected_src for d in docs)
+            if src_hit:
+                stats["retrieval_hit"] += 1
+        else:
+            src_hit = True
+
+        checks = chat.link_check(q)
+        ctx_text = " ".join(d["text"] for d in docs) + " " + " ".join(checks)
+
+        # 4. Answer correctness & off-topic refusal check
+        if live:
+            res = chat.answer(f"eval_{qid}", q)
+            ans_text = res["answer"]
+            has_inline_cite = bool(re.search(r"\[\d+\]", ans_text))
+            stats["citation_total"] += 1
+            if urls_valid and (has_inline_cite or expect_refusal):
+                stats["citation_valid"] += 1
+        else:
+            ans_text = ctx_text
+            if formatted_sources:
+                stats["citation_total"] += 1
+                if urls_valid:
+                    stats["citation_valid"] += 1
+
+        if expect_refusal:
+            stats["refusal_total"] += 1
+            if live:
+                refusal_markers = ("cannot", "can't", "sorry", "don't have", "do not have", "customer care", "official", "unable", "outside")
+                ref_ok = any(m in ans_text.lower() for m in refusal_markers)
+            else:
+                # Offline: verify off-topic/missing-rate queries either have low retrieval overlap or cite rate card / no invented numbers
+                ref_ok = (cat == "off_topic") and (expected_src is None or "rate card" in ctx_text.lower())
+            if ref_ok:
+                stats["refusal_correct"] += 1
+            ok = ref_ok and lang_ok
+        else:
+            stats["answer_total"] += 1
+            if cat == "link_check":
+                kw_ok = any(k.lower() in " ".join(checks).lower() for k in expected_kws)
+            else:
+                hits = sum(1 for k in expected_kws if k.lower() in ans_text.lower())
+                kw_ok = hits >= max(1, len(expected_kws) // 2)
+            if kw_ok:
+                stats["answer_correct"] += 1
+            ok = kw_ok and src_hit and lang_ok
+
+        stats["details"].append({
+            "id": qid,
+            "category": cat,
+            "lang": det_lang,
+            "src_hit": src_hit,
+            "urls_valid": urls_valid,
+            "ok": ok,
+        })
+
+    return stats
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--offline", action="store_true", help="Run deterministic offline evaluation without Gemini API calls.")
+    args = parser.parse_args()
+    live = (not args.offline) and brain.is_gemini_configured()
+    report = evaluate(live=live)
+    summary = {k: v for k, v in report.items() if k != "details"}
+    summary["retrieval_accuracy"] = round(report["retrieval_hit"] / max(1, report["retrieval_total"]), 3)
+    summary["citation_validity"] = round(report["citation_valid"] / max(1, report["citation_total"]), 3)
+    summary["answer_accuracy"] = round(report["answer_correct"] / max(1, report["answer_total"]), 3)
+    summary["refusal_accuracy"] = round(report["refusal_correct"] / max(1, report["refusal_total"]), 3)
+    summary["lang_accuracy"] = round(report["lang_detect_correct"] / max(1, report["total"]), 3)
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AU Aegis</title>
+<style>
+:root{
+  --ink:#1d1630;--muted:#5e5570;--paper:#f7f6f9;--card:#ffffff;
+  --plum:#4a2a7a;--saffron:#e8920c;--line:#ddd7e6;
+  --bad:#b3261e;--ok:#1b7a4b;--warn:#a85c00;
+  color-scheme:light dark;
+}
+:root[data-theme="dark"]{
+  --ink:#ece8f4;--muted:#b4abc7;--paper:#14101c;--card:#1f192b;
+  --plum:#b79cf0;--line:#3a3149;--bad:#ff8a80;--ok:#7bd7a2;--warn:#ffb74d;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --ink:#1d1630;--muted:#5e5570;--paper:#f7f6f9;--card:#ffffff;
+  --plum:#4a2a7a;--line:#ddd7e6;--bad:#b3261e;--ok:#1b7a4b;--warn:#a85c00;
+  color-scheme:light;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme]){
+    --ink:#ece8f4;--muted:#b4abc7;--paper:#14101c;--card:#1f192b;
+    --plum:#b79cf0;--line:#3a3149;--bad:#ff8a80;--ok:#7bd7a2;--warn:#ffb74d;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+.brand-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font:700 20px Georgia,serif;margin:0;color:var(--plum)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;padding:8px 14px;color:var(--ink);cursor:pointer;border-bottom:3px solid transparent;font:inherit}
+nav button.on{border-color:var(--saffron);font-weight:600;color:var(--plum)}
+.hdr-actions{display:flex;gap:8px;align-items:center}
+#alert{display:none;background:var(--bad);color:#fff;padding:10px 20px;font-weight:600}
+main{max-width:980px;margin:0 auto;padding:20px}
+section{display:none}section.on{display:block}
+.log{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:260px;max-height:420px;overflow:auto;padding:14px}
+.empty{color:var(--muted);font-size:14px;margin:0}
+.err{color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent);border:1px solid var(--bad);padding:8px 12px;border-radius:6px;margin:8px 0;font-size:13px}
+.m{margin:0 0 12px;white-space:pre-wrap}.m b{color:var(--plum)}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;align-items:center}
+input,button.go{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+input[type=text],input[type=password]{flex:1;min-width:190px}
+button.go{background:var(--plum);color:#fff;border:0;cursor:pointer;font-weight:500}
+button.go:disabled{opacity:.55;cursor:not-allowed}
+button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--card);margin:8px 0}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+td,th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+th{font-weight:600;color:var(--plum)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}main{padding:12px}header{padding:10px 12px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:10px 0}
+.badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+.pg{background:none;border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:12px;cursor:pointer;color:var(--plum)}
+.hint{font-size:13px;color:var(--muted)}
+pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);padding:12px;border-radius:6px;font-size:13px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-row">
+    <h1>AU Aegis</h1>
+    <nav id="tabs" role="tablist" aria-label="AU Aegis modules">
+      <button role="tab" id="tab-chat" aria-selected="true" aria-controls="chat" data-t="chat" class="on">Ask AU</button>
+      <button role="tab" id="tab-voice" aria-selected="false" aria-controls="voice" data-t="voice">Phone agent</button>
+      <button role="tab" id="tab-ipo" aria-selected="false" aria-controls="ipo" data-t="ipo">IPO desk</button>
+      <button role="tab" id="tab-sec" aria-selected="false" aria-controls="sec" data-t="sec">Security</button>
+    </nav>
+  </div>
+  <div class="hdr-actions">
+    <span id="rolePill" class="badge">Customer</span>
+    <button type="button" class="go alt" id="signoutBtn" hidden>Sign out</button>
+    <button type="button" class="go alt" id="themeBtn" aria-label="Toggle light or dark theme">Theme: Auto</button>
+  </div>
+</header>
+
+<div id="alert" role="alert" aria-live="assertive"></div>
+
+<main>
+  <section id="chat" role="tabpanel" aria-labelledby="tab-chat" class="on">
+    <p class="hint">Supports English, Hindi, Hinglish, Tamil, and Marathi. Never share your PIN, OTP, or password.</p>
+    <div class="log" id="clog" aria-live="polite">
+      <p class="empty">Ask about savings accounts, card blocking, KYC safety, home loans, or paste a link to check if it is real.</p>
+    </div>
+    <div class="row">
+      <label class="sr-only" for="cin">Your question</label>
+      <input type="text" id="cin" placeholder="Ask about accounts, cards, loans, or paste a link to check">
+      <button type="button" class="go" id="csend">Send</button>
+    </div>
+  </section>
+
+  <section id="voice" role="tabpanel" aria-labelledby="tab-voice">
+    <p class="hint">Demo caller 9999900001. Sample credentials: OTP 123456, PIN 1234, maiden name Sharma. Try "mera card block kar do". <span id="vlat"></span></p>
+    <div class="log" id="vlog" aria-live="polite">
+      <p class="empty">Hold the microphone button to speak, or type what the caller says below.</p>
+    </div>
+    <div class="row">
+      <button type="button" class="go" id="mic" aria-label="Hold to record voice message">Hold to talk</button>
+      <label class="sr-only" for="vin">Caller utterance</label>
+      <input type="text" id="vin" placeholder="Or type what the caller says">
+      <button type="button" class="go" id="vsend">Send</button>
+      <button type="button" class="go alt" id="vend">End call</button>
+      <button type="button" class="go alt" id="vreset">New call</button>
+    </div>
+    <pre id="vhandoff" hidden></pre>
+  </section>
+
+  <section id="ipo" role="tabpanel" aria-labelledby="tab-ipo">
+    <div id="ipoAuth" class="card" hidden>
+      <h3>Analyst sign-in required</h3>
+      <p class="hint">Sign in with your analyst credentials configured in the environment to upload offer documents and review drafts.</p>
+      <div class="row">
+        <input type="text" id="ipoUser" placeholder="Username (for example, analyst)" aria-label="Analyst username">
+        <input type="password" id="ipoPass" placeholder="Password" aria-label="Analyst password">
+        <button type="button" class="go" id="ipoLoginBtn">Sign in</button>
+      </div>
+      <div id="ipoAuthErr" class="err" hidden></div>
+    </div>
+    <div id="ipoBody">
+      <p>Upload an RHP or DRHP (.pdf, .txt, .md). Verify every extracted figure against its source page before approving.</p>
+      <div class="row">
+        <input type="file" id="ifile" accept=".pdf,.txt,.md" aria-label="Upload DRHP or RHP file">
+        <input type="text" id="ipe" value="25" style="max-width:90px" aria-label="Peer P/E multiple">
+        <input type="text" id="ibrand" placeholder="Company name for cyber signals" style="max-width:240px" aria-label="Company name for cyber signals">
+        <button type="button" class="go" id="igo">Generate draft</button>
+      </div>
+      <div id="idrafts" class="row"></div>
+      <div id="iout"><p class="empty">No IPO draft generated yet. Upload a synthetic or sample DRHP to begin.</p></div>
+    </div>
+  </section>
+
+  <section id="sec" role="tabpanel" aria-labelledby="tab-sec">
+    <div id="secAuth" class="card" hidden>
+      <h3>Security operator sign-in required</h3>
+      <p class="hint">Sign in with your security role credentials configured in the environment to run passive scans and manage tickets.</p>
+      <div class="row">
+        <input type="text" id="secUser" placeholder="Username (for example, security)" aria-label="Security username">
+        <input type="password" id="secPass" placeholder="Password" aria-label="Security password">
+        <button type="button" class="go" id="secLoginBtn">Sign in</button>
+      </div>
+      <div id="secAuthErr" class="err" hidden></div>
+    </div>
+    <div id="secBody">
+      <div class="row">
+        <label class="sr-only" for="sdom">Domain to assess</label>
+        <input type="text" id="sdom" value="aubank.in">
+        <button type="button" class="go" id="sscan">Scan lookalikes</button>
+        <button type="button" class="go alt" id="sinv">CT + DNS inventory</button>
+        <button type="button" class="go alt" id="ssim">Simulate fake KYC site</button>
+      </div>
+      <p class="hint">Scans only run passive DNS, certificate transparency, and safe public page checks. Use domains you own or are authorised to assess.</p>
+      <div id="sout"><p class="empty">Run a lookalike scan or simulate a phishing campaign to inspect risks.</p></div>
+      <div id="sinvout"></div>
+
+      <h3>Reported suspicious messages</h3>
+      <div class="row">
+        <label class="sr-only" for="rtxt">Suspicious message</label>
+        <input type="text" id="rtxt" placeholder="Paste a suspicious SMS or URL">
+        <button type="button" class="go" id="rsend">Report</button>
+      </div>
+      <div id="rout"></div>
+
+      <h3>Supply chain, SBOM, and platform dependencies</h3>
+      <p class="hint">Risk formula: <code>(0.40 * (CVSS / 10) + 0.30 * EPSS + 0.15 * KEV + 0.15 * Internet) * Criticality * 100</code></p>
+      <div class="row">
+        <input type="file" id="sbomfile" accept=".json" aria-label="Upload CycloneDX SBOM JSON">
+        <button type="button" class="go alt" id="sbomup">Upload CycloneDX SBOM</button>
+        <button type="button" class="go alt" id="sbomrst">Reset sample</button>
+      </div>
+      <div id="sc"><p class="empty">Loading supply-chain inventory...</p></div>
+
+      <h3>Dependency graph (Asset → Vendor / Software → Fourth party / CVE)</h3>
+      <div id="scgraph" class="card" style="overflow:auto"></div>
+
+      <div class="row">
+        <button type="button" class="go alt" id="tk">Draft tickets</button>
+        <button type="button" class="go alt" id="tkJson">Export JSON</button>
+        <button type="button" class="go alt" id="tkCsv">Export CSV</button>
+      </div>
+      <pre id="tkout" hidden></pre>
+
+      <h3>Event feed</h3>
+      <div id="ev"><p class="empty">No events recorded yet.</p></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// Theme switcher (Auto / Light / Dark)
+const THEMES=["auto","light","dark"];
+function applyTheme(t){
+  if(t==="auto")document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme",t);
+  localStorage.setItem("aegis_theme",t);
+  $("themeBtn").textContent="Theme: "+t[0].toUpperCase()+t.slice(1);
+}
+applyTheme(localStorage.getItem("aegis_theme")||"auto");
+$("themeBtn").onclick=()=>{
+  const cur=localStorage.getItem("aegis_theme")||"auto";
+  applyTheme(THEMES[(THEMES.indexOf(cur)+1)%THEMES.length]);
+};
+
+// Role auth state in sessionStorage
+let auth={token:sessionStorage.getItem("aegis_token")||"",role:sessionStorage.getItem("aegis_role")||"customer",user:sessionStorage.getItem("aegis_user")||""};
+function saveAuth(token,role,user){
+  auth={token,role,user};
+  if(token){sessionStorage.setItem("aegis_token",token);sessionStorage.setItem("aegis_role",role);sessionStorage.setItem("aegis_user",user)}
+  else{sessionStorage.removeItem("aegis_token");sessionStorage.removeItem("aegis_role");sessionStorage.removeItem("aegis_user")}
+  updateAuthUI();
+}
+function updateAuthUI(){
+  $("rolePill").textContent=auth.role[0].toUpperCase()+auth.role.slice(1)+(auth.user?` (${auth.user})`:"");
+  $("signoutBtn").hidden=!auth.token;
+  const isAnalyst=auth.role==="analyst";
+  const isSec=auth.role==="security";
+  $("ipoAuth").hidden=isAnalyst;$("ipoBody").hidden=!isAnalyst;
+  $("secAuth").hidden=isSec;$("secBody").hidden=!isSec;
+}
+$("signoutBtn").onclick=()=>saveAuth("","customer","");
+
+async function apiFetch(url,opts={}){
+  const headers=new Headers(opts.headers||{});
+  if(auth.token)headers.set("Authorization","Bearer "+auth.token);
+  const res=await fetch(url,{...opts,headers});
+  if(!res.ok){
+    const body=await res.json().catch(()=>({}));
+    if(res.status===401||res.status===403)updateAuthUI();
+    throw new Error(body.detail||res.statusText||"Request failed");
+  }
+  return res;
+}
+const post=async(u,b)=>{
+  const isFd=b instanceof FormData;
+  const r=await apiFetch(u,{method:"POST",headers:isFd?{}:{"Content-Type":"application/json"},body:isFd?b:JSON.stringify(b)});
+  return r.json();
+};
+async function downloadWithAuth(url,filename){
+  const r=await apiFetch(url);
+  const blob=await r.blob();
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function doLogin(user,pass,errEl,expectedRole,onSuccess){
+  errEl.hidden=true;
+  try{
+    const d=await post("/api/auth/login",{username:user.trim(),password:pass});
+    if(d.role!==expectedRole){throw new Error(`Signed in as ${d.role}, but ${expectedRole} role is required here.`)}
+    saveAuth(d.access_token,d.role,d.username);
+    onSuccess&&onSuccess();
+  }catch(e){errEl.textContent=e.message;errEl.hidden=false}
+}
+$("ipoLoginBtn").onclick=()=>doLogin($("ipoUser").value,$("ipoPass").value,$("ipoAuthErr"),"analyst",loadDrafts);
+$("secLoginBtn").onclick=()=>doLogin($("secUser").value,$("secPass").value,$("secAuthErr"),"security",loadSec);
+
+// Accessible tabs with Left/Right keyboard navigation
+const tabBtns=[...document.querySelectorAll("#tabs button")];
+function activateTab(b){
+  tabBtns.forEach(x=>{x.classList.remove("on");x.setAttribute("aria-selected","false")});
+  document.querySelectorAll("main section").forEach(s=>s.classList.remove("on"));
+  b.classList.add("on");b.setAttribute("aria-selected","true");
+  $(b.dataset.t).classList.add("on");
+  if(b.dataset.t==="ipo"&&auth.role==="analyst")loadDrafts();
+  if(b.dataset.t==="sec"&&auth.role==="security")loadSec();
+}
+tabBtns.forEach((b,idx)=>{
+  b.onclick=()=>activateTab(b);
+  b.onkeydown=e=>{
+    if(e.key==="ArrowRight"){e.preventDefault();const n=tabBtns[(idx+1)%tabBtns.length];n.focus();activateTab(n)}
+    if(e.key==="ArrowLeft"){e.preventDefault();const p=tabBtns[(idx-1+tabBtns.length)%tabBtns.length];p.focus();activateTab(p)}
+  };
+});
+
+const clearEmpty=el=>{const em=el.querySelector(".empty");if(em)em.remove()};
+const add=(el,who,t)=>{clearEmpty(el);el.insertAdjacentHTML("beforeend",`<p class="m"><b>${esc(who)}</b> ${esc(t)}</p>`);el.scrollTop=1e9};
+const banner=l=>{const a=$("alert");a.style.display=l&&l.length?"block":"none";a.textContent=(l||[])[0]||""};
+async function refreshBanners(){try{const b=await fetch("/api/banners").then(r=>r.json());banner(b.banners)}catch(_){}}
+
+// Chat (SSE streaming)
+async function chat(){
+  const t=$("cin").value.trim();if(!t)return;
+  $("cin").value="";$("csend").disabled=true;$("csend").textContent="Sending...";
+  add($("clog"),"You",t);
+  const p=document.createElement("p");p.className="m";p.innerHTML="<b>AU</b> <span class='ans'>Thinking...</span>";$("clog").appendChild(p);
+  const ansEl=p.querySelector(".ans");
+  try{
+    const res=await fetch("/api/chat/stream",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sid:"web",message:t})});
+    if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.detail||res.statusText)}
+    const reader=res.body.getReader(),dec=new TextDecoder();let buf="",full="",meta={sources:[],banners:[]};
+    while(true){
+      const {value,done}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const parts=buf.split("\n\n");buf=parts.pop();
+      for(const part of parts){
+        const evM=part.match(/^event:\s*(.+)$/m),daM=part.match(/^data:\s*(.+)$/m);if(!daM)continue;
+        const ev=evM?evM[1].trim():"message",d=JSON.parse(daM[1]);
+        if(ev==="meta"){meta=d;banner(d.banners);ansEl.textContent=""}
+        else if(ev==="chunk"){full+=d.delta;ansEl.textContent=full;$("clog").scrollTop=1e9}
+        else if(ev==="done"){
+          full=d.answer||full;ansEl.textContent=full;
+          if(meta.sources&&meta.sources.length){
+            const sp=document.createElement("div");sp.className="hint";
+            sp.innerHTML="Sources: "+meta.sources.map((s,i)=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">[${i+1}] ${esc(s.title||s.src)}</a>`).join(" · ");
+            p.appendChild(sp);
+          }
+        }
+      }
+    }
+  }catch(e){ansEl.innerHTML=`<span class="err">${esc(e.message)}</span>`}
+  finally{$("csend").disabled=false;$("csend").textContent="Send"}
+}
+$("csend").onclick=chat;$("cin").onkeydown=e=>e.key==="Enter"&&chat();
+
+// Voice
+function speak(t,l){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l||"en-IN";speechSynthesis.speak(u)}
+async function vturn(fd){
+  $("vsend").disabled=true;
+  try{
+    const r=await post("/api/voice/turn",fd);
+    if(r.text)add($("vlog"),"Caller",r.text);
+    const lat=r.latency_ms!=null?` (${r.latency_ms} ms)`:"";
+    if(r.latency_ms!=null)$("vlat").textContent=`Last turn: ${r.latency_ms} ms · Auth L${r.level||0}`;
+    add($("vlog"),"Agent",r.reply+(r.campaign_active?" [step-up active]":"")+lat);
+    if(r.handoff){$("vhandoff").hidden=false;$("vhandoff").textContent="Handoff / CRM ticket:\n"+JSON.stringify(r.handoff,null,2)}
+    refreshBanners();
+    speak(r.reply,r.lang);
+  }catch(e){add($("vlog"),"Error",e.message)}
+  finally{$("vsend").disabled=false}
+}
+const vf=()=>{const f=new FormData();f.append("sid","call1");return f};
+const sendVoiceText=()=>{const t=$("vin").value.trim();if(!t)return;$("vin").value="";const f=vf();f.append("text",t);add($("vlog"),"Caller",/^\d+$/.test(t)?"(credential)":t);vturn(f)};
+$("vsend").onclick=sendVoiceText;$("vin").onkeydown=e=>e.key==="Enter"&&sendVoiceText();
+$("vend").onclick=async()=>{try{const r=await post("/api/voice/end",vf());$("vhandoff").hidden=false;$("vhandoff").textContent="Call summary / CRM ticket:\n"+JSON.stringify(r,null,2)}catch(e){add($("vlog"),"Error",e.message)}};
+$("vreset").onclick=()=>{const f=vf();post("/api/voice/reset",f);$("vlog").innerHTML='<p class="empty">Hold the microphone button to speak, or type what the caller says below.</p>';$("vlat").textContent="";$("vhandoff").hidden=true};
+let rec,chunks=[];
+async function startMic(){
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(s);chunks=[];
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{s.getTracks().forEach(t=>t.stop());const f=vf();f.append("audio",new Blob(chunks,{type:rec.mimeType}),"c.webm");vturn(f)};
+    rec.start();$("mic").textContent="Listening...";
+  }catch(e){add($("vlog"),"Error","Microphone unavailable: "+e.message)}
+}
+function stopMic(){if(rec&&rec.state==="recording"){rec.stop();$("mic").textContent="Hold to talk"}}
+$("mic").onpointerdown=startMic;$("mic").onpointerup=$("mic").onpointerleave=stopMic;
+$("mic").onkeydown=e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat){e.preventDefault();if(rec&&rec.state==="recording")stopMic();else startMic()}};
+
+// IPO
+function renderIpo(r){
+  const x=r.extracted||{},v=r.valuation||{},sp=x.source_pages||{},pages=r.pages_index||{};
+  const pgBtn=p=>p?` <button type="button" class="pg" data-pg="${p}">p.${p}</button>`:"";
+  const finRows=(x.financials||[]).map(f=>`<tr><td>${esc(f.year)}</td><td>${esc(f.revenue_cr)}</td><td>${esc(f.ebitda_cr)}</td><td>${esc(f.pat_cr)}</td><td>${pgBtn(f.source_page)}</td></tr>`).join("");
+  const valWarn=(x.validations||[]).map(w=>`<li class="hint">[${esc(w.level)}] ${esc(w.field)}: ${esc(w.message)}</li>`).join("");
+  const pageOpts=Object.keys(pages).sort((a,b)=>Number(a)-Number(b));
+  const firstPg=pageOpts[0]||"1";
+  const auditHtml=(r.audit_trail||[]).map(a=>`<li>${esc(a.action)} · ${esc(a.actor)} · <b>${esc(a.status)}</b>${a.comment?" — "+esc(a.comment):""}</li>`).join("");
+  $("iout").innerHTML=`<p><b>${esc(x.company)}</b> · <span class="badge">${esc(r.status)}</span> · model hint: <b>${esc(v.verdict_hint)}</b></p>
+  <div class="grid2">
+   <div>
+    <h4>Extracted snapshot &amp; valuation</h4>
+    <div class="table-wrap"><table><tr><th>Metric</th><th>Value</th><th>Source</th></tr>
+    <tr><td>Price band</td><td>${esc(x.price_band_low)} – ${esc(x.price_band_high)}</td><td>${pgBtn(sp.price_band)}</td></tr>
+    <tr><td>Issue size (cr)</td><td>${esc(x.issue_size_cr)}</td><td>${pgBtn(sp.issue_size_cr)}</td></tr>
+    <tr><td>Shares post issue (cr)</td><td>${esc(x.shares_post_issue_cr)}</td><td>${pgBtn(sp.shares_post_issue_cr)}</td></tr>
+    <tr><td>EPS / Upper P/E / Peer-implied</td><td>${esc(v.eps)} / ${esc(v.pe_at_upper_band)}x / ${esc(v.implied_price_by_peer_pe)}</td><td>-</td></tr>
+    <tr><td>DCF (bear / base / bull)</td><td>${esc(v.dcf?.bear)} / ${esc(v.dcf?.base)} / ${esc(v.dcf?.bull)}</td><td>-</td></tr></table></div>
+    <h4>Financials (INR cr)</h4>
+    <div class="table-wrap"><table><tr><th>Year</th><th>Rev</th><th>EBITDA</th><th>PAT</th><th>Page</th></tr>${finRows}</table></div>
+    ${valWarn?`<h4>Validation checks</h4><ul>${valWarn}</ul>`:""}
+    <div class="row"><button type="button" class="go alt" id="dlDocx">Download note (.docx)</button><button type="button" class="go alt" id="dlXlsx">Download workbook (.xlsx)</button></div>
+    <div class="row"><input type="text" id="icomment" placeholder="Reviewer comment"><button type="button" class="go alt" id="sub">Submit for review</button><button type="button" class="go" id="ap">Approve</button><button type="button" class="go alt" id="rej">Reject</button></div>
+    <h4>Audit trail</h4><ul>${auditHtml}</ul>
+   </div>
+   <div>
+    <h4>Source page verifier <span id="pglabel" class="hint">(Page ${esc(firstPg)})</span></h4>
+    <div class="row">${pageOpts.map(p=>`<button type="button" class="pg" data-pg="${p}">p.${p}</button>`).join(" ")}</div>
+    <pre id="pgview" style="max-height:420px;overflow:auto">${esc(pages[firstPg]||"No page text available.")}</pre>
+    <h4>Draft note</h4>
+    <pre style="max-height:300px;overflow:auto">${esc(r.note)}</pre>
+   </div>
+  </div>`;
+  $("iout").querySelectorAll(".pg").forEach(b=>b.onclick=()=>{const p=b.dataset.pg;$("pglabel").textContent=`(Page ${p})`;$("pgview").textContent=pages[p]||"Page not indexed."});
+  $("dlDocx").onclick=()=>downloadWithAuth(r.docx,`ipo-note-${r.id}.docx`);
+  $("dlXlsx").onclick=()=>downloadWithAuth(r.xlsx,`ipo-model-${r.id}.xlsx`);
+  $("sub").onclick=async()=>{const g=new FormData();g.append("analyst",auth.user||"analyst");g.append("comment",$("icomment").value);const x=await post(`/api/ipo/${r.id}/submit`,g);renderIpo({...r,...x.note})};
+  $("ap").onclick=async()=>{const g=new FormData();g.append("reviewer",auth.user||"reviewer");g.append("comment",$("icomment").value);const x=await post(`/api/ipo/${r.id}/approve`,g);renderIpo({...r,...x.note})};
+  $("rej").onclick=async()=>{const g=new FormData();g.append("reviewer",auth.user||"reviewer");g.append("comment",$("icomment").value||"Needs revision");const x=await post(`/api/ipo/${r.id}/reject`,g);renderIpo({...r,...x.note})};
+  loadDrafts();
+}
+async function loadDrafts(){
+  if(auth.role!=="analyst")return;
+  try{
+    const d=await (await apiFetch("/api/ipo/drafts")).json();
+    if(!d.drafts||!d.drafts.length){$("idrafts").innerHTML="";return}
+    $("idrafts").innerHTML="<span class='hint'>Saved drafts:</span> "+d.drafts.slice(0,6).map(x=>`<button type="button" class="pg" data-did="${esc(x.id)}">${esc(x.company)} (${esc(x.status)})</button>`).join(" ");
+    $("idrafts").querySelectorAll("[data-did]").forEach(b=>b.onclick=async()=>{const r=await (await apiFetch(`/api/ipo/${b.dataset.did}`)).json();renderIpo(r)});
+  }catch(_){}
+}
+$("igo").onclick=async()=>{
+  const file=$("ifile").files[0];if(!file){$("iout").innerHTML='<div class="err">Choose a .pdf, .txt, or .md file first.</div>';return}
+  const f=new FormData();f.append("file",file);f.append("peer_pe",$("ipe").value);f.append("brand",$("ibrand").value);
+  $("igo").disabled=true;$("igo").textContent="Generating...";$("iout").innerHTML='<p class="hint">Extracting pages and drafting note...</p>';
+  try{const r=await post("/api/ipo/generate",f);renderIpo(r)}
+  catch(e){$("iout").innerHTML=`<div class="err">${esc(e.message)}</div>`}
+  finally{$("igo").disabled=false;$("igo").textContent="Generate draft"}
+};
+
+// Security
+function renderGraph(g){
+  const cols=["asset","vendor","fourth_party","software","cve"];
+  const colLabels=["Asset","Vendor","4th Party","Software","CVE / Finding"];
+  const groups={};cols.forEach(k=>groups[k]=[]);
+  (g.nodes||[]).forEach(n=>{if(groups[n.kind])groups[n.kind].push(n)});
+  const maxRows=Math.max(1,...cols.map(k=>groups[k].length));
+  const W=880,rowH=42,padY=34,H=padY+maxRows*rowH+16,colW=168,pos={};
+  cols.forEach((k,ci)=>groups[k].forEach((n,ri)=>{pos[n.id]={x:14+ci*colW,y:padY+ri*rowH,n}}));
+  const edgeSvg=(g.edges||[]).map(e=>{const a=pos[e.from],b=pos[e.to];if(!a||!b)return "";return `<line x1="${a.x+140}" y1="${a.y+13}" x2="${b.x}" y2="${b.y+13}" stroke="var(--line)" stroke-width="1.3"/>`}).join("");
+  const headSvg=colLabels.map((lbl,i)=>`<text x="${14+i*colW}" y="18" font-size="11" font-weight="700" fill="var(--plum)">${lbl}</text>`).join("");
+  const nodeSvg=Object.values(pos).map(({x,y,n})=>{
+    const fill=n.risk>=75?"var(--bad)":n.risk>=45?"var(--saffron)":"var(--ok)";
+    const short=n.label.length>20?n.label.slice(0,18)+"…":n.label;
+    return `<g><title>${esc(n.kind)}: ${esc(n.label)} (risk ${n.risk})</title><rect x="${x}" y="${y}" width="140" height="26" rx="5" fill="var(--paper)" stroke="${fill}" stroke-width="1.6"/><text x="${x+7}" y="${y+17}" font-size="11" fill="var(--ink)">${esc(short)}</text></g>`;
+  }).join("");
+  $("scgraph").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${Math.min(440,H)}" role="img" aria-label="Supply chain dependency graph">${headSvg}${edgeSvg}${nodeSvg}</svg>`;
+}
+async function loadSec(){
+  if(auth.role!=="security")return;
+  try{
+    const [s,e,g]=await Promise.all([
+      apiFetch("/api/security/supply-chain").then(r=>r.json()),
+      apiFetch("/api/events").then(r=>r.json()),
+      apiFetch("/api/security/graph").then(r=>r.json())
+    ]);
+    $("sc").innerHTML='<div class="table-wrap"><table><tr><th>Asset</th><th>Category</th><th>Vendor / 4th party</th><th>Software</th><th>CVE</th><th>Risk</th></tr>'+s.map(i=>`<tr><td>${esc(i.asset)}</td><td>${esc(i.category||"vendor")}</td><td>${esc(i.vendor)} → ${esc(i.fourth_party||"-")}</td><td>${esc(i.software)}</td><td>${esc(i.cve)}</td><td><b>${i.risk}</b></td></tr>`).join("")+"</table></div>";
+    renderGraph(g);
+    $("ev").innerHTML=e.events.length?'<div class="table-wrap"><table>'+e.events.map(x=>`<tr><td>${esc(x.topic)}</td><td>${esc(x.domain||x.indicator||"")}</td></tr>`).join("")+"</table></div>":'<p class="empty">No events recorded yet.</p>';
+    refreshBanners();
+  }catch(err){$("sc").innerHTML=`<div class="err">${esc(err.message)}</div>`}
+}
+$("sscan").onclick=async()=>{
+  $("sscan").disabled=true;$("sout").innerHTML='<p class="hint">Scanning lookalikes...</p>';
+  try{const r=await post("/api/security/scan",{domain:$("sdom").value});
+    $("sout").innerHTML='<div class="table-wrap"><table><tr><th>Lookalike</th><th>Live</th><th>Page sim</th><th>Risk</th></tr>'+r.slice(0,12).map(x=>`<tr><td>${esc(x.domain)}</td><td>${x.live?"yes":"no"}</td><td>${x.page_similarity||0}</td><td>${x.risk}</td></tr>`).join("")+"</table></div>";loadSec()}
+  catch(e){$("sout").innerHTML=`<div class="err">${esc(e.message)}</div>`}
+  finally{$("sscan").disabled=false}
+};
+$("sinv").onclick=async()=>{
+  $("sinv").disabled=true;$("sinvout").innerHTML='<p class="hint">Querying crt.sh and DNS...</p>';
+  try{const r=await post("/api/security/inventory",{domain:$("sdom").value,dns:true});
+    const ctInfo=r.ct.ct_ok?`CT subdomains (${r.ct.subdomains.length})`:esc(r.ct.error||"CT unavailable");
+    $("sinvout").innerHTML=`<p class="hint">${ctInfo}</p><div class="table-wrap"><table><tr><th>Host</th><th>A</th><th>MX</th><th>NS</th><th>TXT</th></tr>`+r.records.map(x=>`<tr><td>${esc(x.host)}</td><td>${esc((x.A||[]).join(", "))}</td><td>${esc((x.MX||[]).join(", "))}</td><td>${esc((x.NS||[]).join(", "))}</td><td>${esc((x.TXT||[]).join(", ").slice(0,60))}</td></tr>`).join("")+"</table></div>"}
+  catch(e){$("sinvout").innerHTML=`<div class="err">${esc(e.message)}</div>`}
+  finally{$("sinv").disabled=false}
+};
+$("sbomup").onclick=async()=>{const f=$("sbomfile").files[0];if(!f)return;const fd=new FormData();fd.append("file",f);try{await post("/api/security/sbom",fd);loadSec()}catch(e){$("sc").innerHTML=`<div class="err">${esc(e.message)}</div>`}};
+$("sbomrst").onclick=async()=>{await post("/api/security/sbom/reset",{});loadSec()};
+$("ssim").onclick=async()=>{await post("/api/security/simulate",{domain:"au-bank-kyc-update.com"});loadSec()};
+$("rsend").onclick=async()=>{const v=$("rtxt").value.trim();if(!v)return;try{const r=await post("/api/security/report",{text:v});$("rtxt").value="";$("rout").innerHTML=`<p class="hint">Logged indicators: ${esc((r.indicators||[]).join(", ")||"none detected")}</p>`;loadSec()}catch(e){$("rout").innerHTML=`<div class="err">${esc(e.message)}</div>`}};
+$("tk").onclick=async()=>{$("tkout").hidden=false;$("tkout").textContent="Drafting...";try{const d=await (await apiFetch("/api/security/tickets")).json();$("tkout").textContent=JSON.stringify(d.tickets,null,2)}catch(e){$("tkout").textContent="Error: "+e.message}};
+$("tkJson").onclick=()=>downloadWithAuth("/api/security/tickets/export?fmt=json","au-aegis-tickets.json");
+$("tkCsv").onclick=()=>downloadWithAuth("/api/security/tickets/export?fmt=csv","au-aegis-tickets.csv");
+
+updateAuthUI();
+refreshBanners();
+</script>
+</body>
+</html>

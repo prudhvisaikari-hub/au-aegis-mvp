@@ -1,0 +1,13 @@
+services:
+  au-aegis:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - AEGIS_DB_PATH=/app/outputs/aegis.db
+    volumes:
+      - ./outputs:/app/outputs
+      - ./data:/app/data
+    restart: unless-stopped
