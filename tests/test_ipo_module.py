@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app import brain, ipo
 from app.main import app
 from tests.conftest import login_headers
-from tests.synthetic_drhp import build_synthetic_drhp_pdf, build_synthetic_drhp_text
+from tests.synthetic_drhp import build_messy_synthetic_drhp_pdf, build_synthetic_drhp_pdf, build_synthetic_drhp_text
 
 
 def test_read_pages_from_synthetic_pdf_and_text():
@@ -140,3 +140,63 @@ def test_ipo_generate_docx_xlsx_and_maker_checker(tmp_path, monkeypatch):
     ipo._load_drafts()
     assert nid in ipo.NOTES
     assert ipo.NOTES[nid]["status"] == "Rejected"
+
+
+def test_messy_split_table_and_lakhs_unit_normalization(tmp_path, monkeypatch):
+    monkeypatch.setattr(ipo, "OUT", tmp_path / "outputs")
+    monkeypatch.setattr(ipo, "DRAFTS_FILE", tmp_path / "outputs" / "ipo_drafts.json")
+
+    pdf_bytes = build_messy_synthetic_drhp_pdf()
+    pages = ipo.read_pages("messy_drhp.pdf", pdf_bytes)
+    assert len(pages) == 5
+    # Verify split-table continuation boost includes both page 3 and page 4 in fin_ctx
+    fin_ctx = ipo._select_pages(pages, ("revenue", "ebitda", "pat", "lakhs", "restated"), max_chars=2500)
+    assert "[p.3]" in fin_ctx and "[p.4]" in fin_ctx
+
+    def fake_messy_llm(module, system, prompt, as_json=False, audio=None):
+        if as_json and "price_band_low" in prompt:
+            return {
+                "company": "Bharat FinGrid Technologies Ltd (Synthetic)",
+                "business_summary": "Core banking middleware and UPI switch.",
+                "price_band_low": 140,
+                "price_band_high": 150,
+                "issue_size_cr": 600,
+                "fresh_issue_cr": 400,
+                "ofs_cr": 200,
+                "shares_post_issue_cr": 12.0,
+                "net_debt_cr": 45,
+                "source_pages": {
+                    "company": 1, "business_summary": 1, "price_band": 1,
+                    "issue_size_cr": 1, "shares_post_issue_cr": 1, "net_debt_cr": 1,
+                },
+            }
+        if as_json and "financials" in prompt:
+            return {
+                "unit_note": "INR lakhs",
+                "financials": [
+                    {"year": "FY22", "revenue_cr": 31500, "ebitda_cr": 5400, "pat_cr": 2800, "unit": "INR lakhs", "restated": True, "source_page": 3},
+                    {"year": "FY23", "revenue_cr": 42000, "ebitda_cr": 8400, "pat_cr": 4800, "unit": "INR lakhs", "restated": True, "source_page": 3},
+                    {"year": "FY24", "revenue_cr": 58000, "ebitda_cr": 12800, "pat_cr": 7800, "unit": "INR lakhs", "restated": True, "source_page": 4},
+                    {"year": "FY25", "revenue_cr": 76500, "ebitda_cr": 18000, "pat_cr": 11400, "unit": "INR lakhs", "restated": True, "source_page": 4},
+                ],
+            }
+        if as_json and "promoters" in prompt:
+            return {"promoters": [{"name": "Meera Nair (Synthetic)", "role": "Chairperson", "pre_issue_pct": 38.0, "source_page": 2}]}
+        if as_json and "risks" in prompt:
+            return {"risks": [{"risk": "Third-party switch downtime", "category": "Cyber", "source_page": 5}]}
+        return "Summary: Normalized lakhs to crores [p.3, p.4]."
+
+    monkeypatch.setattr(ipo, "llm", fake_messy_llm)
+    res = ipo.generate("messy_drhp.pdf", pdf_bytes, peer_pe=20.0, brand="bharatfingrid")
+    # Verify lakhs -> crores normalization (76500 lakhs = 765.0 cr, 11400 lakhs = 114.0 cr)
+    fy25 = res["extracted"]["financials"][-1]
+    assert fy25["revenue_cr"] == 765.0
+    assert fy25["ebitda_cr"] == 180.0
+    assert fy25["pat_cr"] == 114.0
+    assert res["valuation"]["eps"] == round(114.0 / 12.0, 2)
+    assert any(v["level"] == "info" and "Normalized FY25" in v["message"] for v in res["extracted"]["validations"])
+
+    # Verify docx explicitly states when no cyber signals are active
+    doc = Document(tmp_path / "outputs" / f"{res['id']}.docx")
+    full_docx = "\n".join(p.text for p in doc.paragraphs)
+    assert "No active platform cyber or third-party phishing signals" in full_docx

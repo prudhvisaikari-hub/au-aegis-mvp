@@ -1,7 +1,8 @@
 """Role-based authentication for admin surfaces (IPO analyst, Security operator).
 
 Customer chat, voice, banners, and health endpoints remain public ('customer' role).
-Credentials are read from environment variables; dev fallbacks are only used when unset.
+Credentials are read from environment variables.
+NOTE: Production deployments must integrate enterprise SSO/OIDC (plus MFA) instead of static env credentials.
 """
 import base64
 import hashlib
@@ -10,10 +11,32 @@ import json
 import os
 import secrets
 import time
-from fastapi import Depends, HTTPException, Request
+from collections import defaultdict
+from fastapi import HTTPException, Request
 from .logging_cfg import logger
 
 _RUNTIME_SECRET = secrets.token_hex(32)
+_WEAK_DEFAULTS = ("", "aegis-analyst-demo", "aegis-security-demo")
+MAX_LOGIN_ATTEMPTS = int(os.getenv("MAX_LOGIN_ATTEMPTS", "5"))
+LOCKOUT_SECONDS = int(os.getenv("LOCKOUT_SECONDS", "300"))
+_FAILED_LOGINS: dict[str, list[float]] = defaultdict(list)
+
+
+def _is_weak_secret(val: str) -> bool:
+    v = (val or "").strip()
+    return (not v) or v in _WEAK_DEFAULTS or v.lower().startswith("change-me")
+
+
+def validate_auth_config() -> None:
+    """Refuse startup in non-debug/production mode if any default or 'change-me' credential is active."""
+    env = (os.getenv("APP_ENV") or "development").strip().lower()
+    strict = os.getenv("AUTH_STRICT", "").strip().lower() == "true"
+    if env in ("production", "prod") or strict:
+        for var in ("AUTH_ANALYST_PASSWORD", "AUTH_SECURITY_PASSWORD", "AUTH_SECRET"):
+            if _is_weak_secret(os.getenv(var, "")):
+                raise RuntimeError(
+                    f"Refusing to start in {env} mode: {var} is missing or uses a default/change-me value."
+                )
 
 
 def _secret() -> bytes:
@@ -35,6 +58,27 @@ def _users() -> dict[str, dict]:
             "role": "security",
         },
     }
+
+
+def check_login_lockout(key: str) -> None:
+    """Block login attempts if brute-force threshold is exceeded within the lockout window."""
+    now = time.time()
+    recent = [ts for ts in _FAILED_LOGINS.get(key, []) if now - ts < LOCKOUT_SECONDS]
+    _FAILED_LOGINS[key] = recent
+    if len(recent) >= MAX_LOGIN_ATTEMPTS:
+        raise HTTPException(
+            429,
+            "Too many failed login attempts. Account temporarily locked; please try again later.",
+            headers={"Retry-After": str(LOCKOUT_SECONDS)},
+        )
+
+
+def record_login_failure(key: str) -> None:
+    _FAILED_LOGINS[key].append(time.time())
+
+
+def clear_login_failures(key: str) -> None:
+    _FAILED_LOGINS.pop(key, None)
 
 
 def verify_credentials(username: str, password: str) -> str | None:
@@ -83,6 +127,11 @@ def _extract_user(request: Request) -> dict | None:
                 return {"sub": user, "role": role}
         except Exception:
             return None
+    cookie_tok = request.cookies.get("aegis_session")
+    if cookie_tok:
+        u = verify_token(cookie_tok)
+        if u:
+            return u
     qtok = request.query_params.get("token")
     if qtok:
         return verify_token(qtok)

@@ -227,7 +227,7 @@ function updateAuthUI(){
   $("ipoAuth").hidden=isAnalyst;$("ipoBody").hidden=!isAnalyst;
   $("secAuth").hidden=isSec;$("secBody").hidden=!isSec;
 }
-$("signoutBtn").onclick=()=>saveAuth("","customer","");
+$("signoutBtn").onclick=()=>{fetch("/api/auth/logout",{method:"POST"}).catch(()=>{});saveAuth("","customer","")};
 
 async function apiFetch(url,opts={}){
   const headers=new Headers(opts.headers||{});
@@ -361,6 +361,9 @@ function renderIpo(r){
   const x=r.extracted||{},v=r.valuation||{},sp=x.source_pages||{},pages=r.pages_index||{};
   const pgBtn=p=>p?` <button type="button" class="pg" data-pg="${p}">p.${p}</button>`:"";
   const finRows=(x.financials||[]).map(f=>`<tr><td>${esc(f.year)}</td><td>${esc(f.revenue_cr)}</td><td>${esc(f.ebitda_cr)}</td><td>${esc(f.pat_cr)}</td><td>${pgBtn(f.source_page)}</td></tr>`).join("");
+  const promRows=(x.promoters||[]).map(pr=>`<tr><td>${esc(pr.name)}</td><td>${esc(pr.role)}</td><td>${esc(pr.pre_issue_pct)}%</td><td>${pgBtn(pr.source_page)}</td></tr>`).join("");
+  const riskRows=(x.risks||[]).map(rk=>typeof rk==="object"?`<li><b>${esc(rk.category||"Risk")}</b>: ${esc(rk.risk)} ${pgBtn(rk.source_page)}</li>`:`<li>${esc(rk)}</li>`).join("");
+  const cyberList=(r.cyber_signals||[]).length?(r.cyber_signals||[]).map(c=>`<li>${esc(c.topic||"signal")}: ${esc(c.domain||c.indicator||JSON.stringify(c))}</li>`).join(""):"<li class='hint'>No active platform cyber or phishing signals recorded for this issuer.</li>";
   const valWarn=(x.validations||[]).map(w=>`<li class="hint">[${esc(w.level)}] ${esc(w.field)}: ${esc(w.message)}</li>`).join("");
   const pageOpts=Object.keys(pages).sort((a,b)=>Number(a)-Number(b));
   const firstPg=pageOpts[0]||"1";
@@ -371,12 +374,16 @@ function renderIpo(r){
     <h4>Extracted snapshot &amp; valuation</h4>
     <div class="table-wrap"><table><tr><th>Metric</th><th>Value</th><th>Source</th></tr>
     <tr><td>Price band</td><td>${esc(x.price_band_low)} – ${esc(x.price_band_high)}</td><td>${pgBtn(sp.price_band)}</td></tr>
-    <tr><td>Issue size (cr)</td><td>${esc(x.issue_size_cr)}</td><td>${pgBtn(sp.issue_size_cr)}</td></tr>
+    <tr><td>Issue size (cr)</td><td>${esc(x.issue_size_cr)} (Fresh ${esc(x.fresh_issue_cr)} / OFS ${esc(x.ofs_cr)})</td><td>${pgBtn(sp.issue_size_cr)}</td></tr>
     <tr><td>Shares post issue (cr)</td><td>${esc(x.shares_post_issue_cr)}</td><td>${pgBtn(sp.shares_post_issue_cr)}</td></tr>
+    <tr><td>Net debt (cr)</td><td>${esc(x.net_debt_cr)}</td><td>${pgBtn(sp.net_debt_cr)}</td></tr>
     <tr><td>EPS / Upper P/E / Peer-implied</td><td>${esc(v.eps)} / ${esc(v.pe_at_upper_band)}x / ${esc(v.implied_price_by_peer_pe)}</td><td>-</td></tr>
     <tr><td>DCF (bear / base / bull)</td><td>${esc(v.dcf?.bear)} / ${esc(v.dcf?.base)} / ${esc(v.dcf?.bull)}</td><td>-</td></tr></table></div>
-    <h4>Financials (INR cr)</h4>
+    <h4>Financials (${esc(x.unit_note||"INR cr")})</h4>
     <div class="table-wrap"><table><tr><th>Year</th><th>Rev</th><th>EBITDA</th><th>PAT</th><th>Page</th></tr>${finRows}</table></div>
+    ${promRows?`<h4>Promoters</h4><div class="table-wrap"><table><tr><th>Name</th><th>Role</th><th>Pre-issue</th><th>Page</th></tr>${promRows}</table></div>`:""}
+    ${riskRows?`<h4>Key risks</h4><ul>${riskRows}</ul>`:""}
+    <h4>Cyber &amp; third-party signals</h4><ul>${cyberList}</ul>
     ${valWarn?`<h4>Validation checks</h4><ul>${valWarn}</ul>`:""}
     <div class="row"><button type="button" class="go alt" id="dlDocx">Download note (.docx)</button><button type="button" class="go alt" id="dlXlsx">Download workbook (.xlsx)</button></div>
     <div class="row"><input type="text" id="icomment" placeholder="Reviewer comment"><button type="button" class="go alt" id="sub">Submit for review</button><button type="button" class="go" id="ap">Approve</button><button type="button" class="go alt" id="rej">Reject</button></div>

@@ -2,6 +2,7 @@
 
 Designed behind a clean StoreBackend interface so Postgres/Kafka can be swapped in later.
 """
+from contextlib import contextmanager
 import json
 import os
 import sqlite3
@@ -36,11 +37,16 @@ class SQLiteStore:
         self._lock = threading.Lock()
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.db_path), timeout=10.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_db(self):
         with self._lock, self._connect() as conn:

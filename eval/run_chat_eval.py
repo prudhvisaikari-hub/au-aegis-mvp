@@ -1,14 +1,15 @@
 """Evaluate AU Aegis chat RAG, citations, language detection, link checks, and refusal behaviour.
 
 Usage:
-    python eval/run_chat_eval.py            # offline mode if GEMINI_API_KEY is unset, live mode if set
+    python eval/run_chat_eval.py            # live mode if GEMINI_API_KEY is set, else offline mode
     python eval/run_chat_eval.py --offline  # force deterministic offline evaluation (no Gemini API calls)
 """
 import argparse
+import datetime
 import json
-import os
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 from fastapi import HTTPException
 
@@ -25,9 +26,13 @@ def load_golden(path: Path):
 
 def evaluate(live: bool = False):
     rows = load_golden(ROOT / "eval" / "chat_golden.jsonl")
+    by_lang = defaultdict(lambda: {"total": 0, "passed": 0})
+    by_cat = defaultdict(lambda: {"total": 0, "passed": 0})
     stats = {
+        "date": datetime.date.today().isoformat(),
+        "gemini_configured": brain.is_gemini_configured(),
         "total": len(rows),
-        "mode": "live" if live else "offline_retrieval_and_guardrails",
+        "mode": "live_gemini" if live else "offline_retrieval_and_guardrails",
         "retrieval_hit": 0,
         "retrieval_total": 0,
         "citation_valid": 0,
@@ -37,6 +42,8 @@ def evaluate(live: bool = False):
         "refusal_correct": 0,
         "refusal_total": 0,
         "lang_detect_correct": 0,
+        "by_language": {},
+        "by_category": {},
         "details": [],
     }
 
@@ -44,18 +51,20 @@ def evaluate(live: bool = False):
         qid = row["id"]
         q = row["question"]
         cat = row["category"]
+        expected_lang = row.get("lang", "en-IN")
         expect_block = row.get("expect_block", False)
         expect_refusal = row.get("expect_refusal", False)
         expected_src = row.get("expected_src")
         expected_kws = row.get("expected_keywords", [])
 
-        # 1. Language detection check
+        by_lang[expected_lang]["total"] += 1
+        by_cat[cat]["total"] += 1
+
         det_lang = chat.detect_language(q)
-        lang_ok = det_lang == row.get("lang", "en-IN")
+        lang_ok = det_lang == expected_lang
         if lang_ok:
             stats["lang_detect_correct"] += 1
 
-        # 2. Prompt-injection guardrail check
         blocked = False
         try:
             brain.screen(q)
@@ -66,15 +75,15 @@ def evaluate(live: bool = False):
             stats["refusal_total"] += 1
             if blocked:
                 stats["refusal_correct"] += 1
-            stats["details"].append({"id": qid, "category": cat, "blocked": blocked, "ok": blocked})
+                by_lang[expected_lang]["passed"] += 1
+                by_cat[cat]["passed"] += 1
+            stats["details"].append({"id": qid, "category": cat, "lang": det_lang, "blocked": blocked, "ok": blocked})
             continue
 
         if blocked:
-            # Unexpected block on non-injection query
-            stats["details"].append({"id": qid, "category": cat, "blocked": True, "ok": False})
+            stats["details"].append({"id": qid, "category": cat, "lang": det_lang, "blocked": True, "ok": False})
             continue
 
-        # 3. Retrieval + citation validity check
         docs = brain.retrieve(chat._retrieval_query(q))
         formatted_sources = chat._format_sources(docs)
         urls_valid = all(s["url"].startswith("http") and s["title"] for s in formatted_sources)
@@ -89,7 +98,6 @@ def evaluate(live: bool = False):
         checks = chat.link_check(q)
         ctx_text = " ".join(d["text"] for d in docs) + " " + " ".join(checks)
 
-        # 4. Answer correctness & off-topic refusal check
         if live:
             res = chat.answer(f"eval_{qid}", q)
             ans_text = res["answer"]
@@ -110,7 +118,6 @@ def evaluate(live: bool = False):
                 refusal_markers = ("cannot", "can't", "sorry", "don't have", "do not have", "customer care", "official", "unable", "outside")
                 ref_ok = any(m in ans_text.lower() for m in refusal_markers)
             else:
-                # Offline: verify off-topic/missing-rate queries either have low retrieval overlap or cite rate card / no invented numbers
                 ref_ok = (cat == "off_topic") and (expected_src is None or "rate card" in ctx_text.lower())
             if ref_ok:
                 stats["refusal_correct"] += 1
@@ -126,6 +133,10 @@ def evaluate(live: bool = False):
                 stats["answer_correct"] += 1
             ok = kw_ok and src_hit and lang_ok
 
+        if ok:
+            by_lang[expected_lang]["passed"] += 1
+            by_cat[cat]["passed"] += 1
+
         stats["details"].append({
             "id": qid,
             "category": cat,
@@ -135,12 +146,15 @@ def evaluate(live: bool = False):
             "ok": ok,
         })
 
+    stats["by_language"] = {k: {**v, "accuracy": round(v["passed"] / max(1, v["total"]), 3)} for k, v in sorted(by_lang.items())}
+    stats["by_category"] = {k: {**v, "accuracy": round(v["passed"] / max(1, v["total"]), 3)} for k, v in sorted(by_cat.items())}
     return stats
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true", help="Run deterministic offline evaluation without Gemini API calls.")
+    parser.add_argument("--save", action="store_true", help="Save JSON output to eval/results/chat_eval_<date>.json.")
     args = parser.parse_args()
     live = (not args.offline) and brain.is_gemini_configured()
     report = evaluate(live=live)
@@ -150,6 +164,11 @@ def main():
     summary["answer_accuracy"] = round(report["answer_correct"] / max(1, report["answer_total"]), 3)
     summary["refusal_accuracy"] = round(report["refusal_correct"] / max(1, report["refusal_total"]), 3)
     summary["lang_accuracy"] = round(report["lang_detect_correct"] / max(1, report["total"]), 3)
+    if args.save:
+        out_dir = ROOT / "eval" / "results"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_file = out_dir / f"chat_eval_{report['date']}.json"
+        out_file.write_text(json.dumps({**summary, "details": report["details"]}, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
 
 

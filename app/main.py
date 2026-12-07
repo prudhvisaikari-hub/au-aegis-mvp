@@ -4,6 +4,7 @@ import os
 import time
 import uuid
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -13,7 +14,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import chat, ipo, security, voice
-from .auth import _extract_user, issue_token, require_role, verify_credentials
+from .auth import (
+    _extract_user,
+    check_login_lockout,
+    clear_login_failures,
+    issue_token,
+    record_login_failure,
+    require_role,
+    validate_auth_config,
+    verify_credentials,
+)
 from .brain import (
     ROOT,
     OFFICIAL,
@@ -28,7 +38,13 @@ MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
 MAX_SBOM_BYTES = int(os.getenv("MAX_SBOM_BYTES", str(2 * 1024 * 1024)))
 RATE_LIMIT_PER_MIN = int(os.getenv("RATE_LIMIT_PER_MIN", "120"))
 
-app = FastAPI(title="AU Aegis", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    validate_auth_config()
+    yield
+
+
+app = FastAPI(title="AU Aegis", version="1.0.0", lifespan=lifespan)
 (ROOT / "outputs").mkdir(exist_ok=True)
 
 cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if o.strip()]
@@ -103,6 +119,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail, "request_id": request_id_ctx.get("-")},
+        headers=exc.headers,
     )
 
 
@@ -141,12 +158,32 @@ def public_banners():
 
 
 @app.post("/api/auth/login")
-def auth_login(req: LoginReq):
+def auth_login(req: LoginReq, request: Request, response: Response):
+    client_ip = (request.client.host if request.client else None) or "unknown"
+    lock_key = f"{req.username}:{client_ip}"
+    check_login_lockout(lock_key)
     role = verify_credentials(req.username, req.password)
     if not role:
+        record_login_failure(lock_key)
         raise HTTPException(401, "Invalid username or password.")
+    clear_login_failures(lock_key)
     token = issue_token(req.username, role)
+    is_https_or_prod = request.url.scheme == "https" or os.getenv("APP_ENV", "").lower() in ("production", "prod")
+    response.set_cookie(
+        key="aegis_session",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=is_https_or_prod,
+        max_age=8 * 3600,
+    )
     return {"access_token": token, "token_type": "bearer", "username": req.username, "role": role}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(response: Response):
+    response.delete_cookie("aegis_session")
+    return {"ok": True}
 
 
 @app.get("/api/auth/me")
@@ -197,18 +234,23 @@ def voice_end(sid: str = Form("call1", max_length=64), reason: str = Form("call_
 
 @app.post("/api/voice/telephony")
 async def voice_telephony(request: Request, provider: str = "twilio", format: str = "json"):
-    """Documented Twilio/Exotel webhook adapter calling the shared voice.turn() core."""
+    """Twilio (with optional X-Twilio-Signature HMAC-SHA1 verification) & Exotel webhook adapter."""
     ctype = (request.headers.get("content-type") or "").lower()
     if "application/json" in ctype:
         data = await request.json()
     else:
         form = await request.form()
-        data = dict(form)
+        data = {k: str(v) for k, v in form.items()}
+    prov = str(data.get("provider") or provider)[:32].lower()
+    if prov == "twilio" and os.getenv("TWILIO_VERIFY_SIGNATURE", "").lower() == "true":
+        auth_tok = (os.getenv("TWILIO_AUTH_TOKEN") or "").strip()
+        sig = request.headers.get("X-Twilio-Signature") or ""
+        if not voice.verify_twilio_signature(str(request.url), data if "application/json" not in ctype else {}, sig, auth_tok):
+            raise HTTPException(403, "Invalid or missing X-Twilio-Signature.")
     call_sid = str(data.get("CallSid") or data.get("sid") or "tel-call-1")[:64]
     caller = str(data.get("From") or data.get("CallFrom") or data.get("mobile") or "9999900001")[:20]
     speech = str(data.get("SpeechResult") or data.get("text") or "")[:4000]
     digits = str(data.get("Digits") or "")[:32]
-    prov = str(data.get("provider") or provider)[:32]
     result = voice.telephony_turn(prov, call_sid, caller, speech_text=speech, digits=digits)
     if format == "twiml":
         twiml = (

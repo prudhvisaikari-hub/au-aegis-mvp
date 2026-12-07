@@ -1,5 +1,12 @@
-"""Seed reproducible demo fixtures (synthetic DRHP PDF + sample CycloneDX SBOM) in outputs/demo/."""
+"""Seed reproducible demo fixtures (synthetic DRHP PDF + sample CycloneDX SBOM) in outputs/demo/.
+
+Usage:
+    python scripts/seed_demo.py          # create/refresh demo files in outputs/demo/
+    python scripts/seed_demo.py --clean  # wipe runtime outputs (DB, logs, drafts) first, then seed demo files
+"""
+import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -7,14 +14,27 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tests.synthetic_drhp import build_synthetic_drhp_pdf, build_synthetic_drhp_text  # noqa: E402
+from tests.synthetic_drhp import build_messy_synthetic_drhp_pdf, build_synthetic_drhp_pdf, build_synthetic_drhp_text  # noqa: E402
 
 
 def main():
-    demo_dir = ROOT / "outputs" / "demo"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--clean", action="store_true", help="Remove runtime DB, logs, and generated drafts before seeding.")
+    args = parser.parse_args()
+
+    out_dir = ROOT / "outputs"
+    if args.clean and out_dir.exists():
+        for child in out_dir.iterdir():
+            if child.is_dir():
+                shutil.rmtree(child, ignore_errors=True)
+            else:
+                child.unlink(missing_ok=True)
+
+    demo_dir = out_dir / "demo"
     demo_dir.mkdir(parents=True, exist_ok=True)
 
     (demo_dir / "synthetic_drhp.pdf").write_bytes(build_synthetic_drhp_pdf())
+    (demo_dir / "synthetic_drhp_messy.pdf").write_bytes(build_messy_synthetic_drhp_pdf())
     (demo_dir / "synthetic_drhp.txt").write_text(build_synthetic_drhp_text(), encoding="utf-8")
 
     sbom = {
@@ -57,7 +77,7 @@ def main():
         ],
     }
     (demo_dir / "sample_sbom_cyclonedx.json").write_text(json.dumps(sbom, indent=2), encoding="utf-8")
-    print(f"Seeded demo assets in {demo_dir}")
+    print(f"Seeded clean demo assets in {demo_dir}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" width="980" height="540" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#4a2a7a"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#b3261e"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#b86b00"/>
+    </marker>
+  </defs>
+
+  <rect width="980" height="540" fill="#f7f6f9" rx="12"/>
+  <text x="28" y="38" font-size="22" font-weight="700" fill="#4a2a7a">AU Aegis — Unified Platform Architecture &amp; Connected Loops</text>
+  <text x="28" y="60" font-size="13" fill="#5e5570">One shared brain (app/brain.py + SQLite store) connecting customer channels, IPO diligence, and cyber intelligence</text>
+
+  <!-- Web UI & Gateway -->
+  <rect x="28" y="88" width="210" height="106" rx="10" fill="#ffffff" stroke="#4a2a7a" stroke-width="2"/>
+  <text x="44" y="114" font-size="15" font-weight="700" fill="#4a2a7a">Web UI &amp; Channels</text>
+  <text x="44" y="136" font-size="12" fill="#1d1630">• static/index.html (4 tabs)</text>
+  <text x="44" y="155" font-size="12" fill="#1d1630">• Browser Mic + SSE Stream</text>
+  <text x="44" y="174" font-size="12" fill="#1d1630">• Twilio/Exotel Webhook Stub</text>
+
+  <rect x="28" y="226" width="210" height="114" rx="10" fill="#ffffff" stroke="#4a2a7a" stroke-width="2"/>
+  <text x="44" y="252" font-size="15" font-weight="700" fill="#4a2a7a">FastAPI Gateway</text>
+  <text x="44" y="274" font-size="12" fill="#1d1630">• Role Auth (customer/analyst/sec)</text>
+  <text x="44" y="293" font-size="12" fill="#1d1630">• Rate Limit + Size/MIME Checks</text>
+  <text x="44" y="312" font-size="12" fill="#1d1630">• Request ID + JSON Audit Logs</text>
+  <text x="44" y="331" font-size="12" fill="#1d1630">• Brute-Force Lockout + CORS</text>
+
+  <line x1="133" y1="194" x2="133" y2="224" stroke="#4a2a7a" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- 4 Modules -->
+  <rect x="295" y="84" width="305" height="92" rx="10" fill="#ffffff" stroke="#1b7a4b" stroke-width="2"/>
+  <text x="311" y="109" font-size="14" font-weight="700" fill="#1b7a4b">1. Ask AU (Conversational Search)</text>
+  <text x="311" y="129" font-size="12" fill="#1d1630">Hybrid RAG · Clickable Citations · SSE Stream</text>
+  <text x="311" y="147" font-size="12" fill="#1d1630">Deterministic Link Check · EN/HI/Hinglish/TA/MR</text>
+  <text x="311" y="165" font-size="11" fill="#b3261e">Shows active phishing fraud banners</text>
+
+  <rect x="295" y="194" width="305" height="92" rx="10" fill="#ffffff" stroke="#1b7a4b" stroke-width="2"/>
+  <text x="311" y="219" font-size="14" font-weight="700" fill="#1b7a4b">3. Phone Agent (Voice Banking)</text>
+  <text x="311" y="239" font-size="12" fill="#1d1630">Audio ASR · Spoken Digits (EN/HI) · Latency ms</text>
+  <text x="311" y="257" font-size="12" fill="#1d1630">L0/L1/L2 Auth Ladder · High-Risk Transfer Block</text>
+  <text x="311" y="275" font-size="11" fill="#b3261e">Enforces extra step-up during active campaign</text>
+
+  <rect x="295" y="304" width="305" height="92" rx="10" fill="#ffffff" stroke="#4a2a7a" stroke-width="2"/>
+  <text x="311" y="329" font-size="14" font-weight="700" fill="#4a2a7a">2. IPO Desk (DRHP Automation)</text>
+  <text x="311" y="349" font-size="12" fill="#1d1630">pdfplumber Tables · Unit Normalization · [p.N] Trace</text>
+  <text x="311" y="367" font-size="12" fill="#1d1630">.docx Memo + Live .xlsx DCF Sensitivity</text>
+  <text x="311" y="385" font-size="11" fill="#4a2a7a">Maker-Checker: Draft → In Review → Approved</text>
+
+  <rect x="295" y="414" width="305" height="98" rx="10" fill="#ffffff" stroke="#b3261e" stroke-width="2"/>
+  <text x="311" y="439" font-size="14" font-weight="700" fill="#b3261e">4. Security &amp; Supply-Chain Intel</text>
+  <text x="311" y="459" font-size="12" fill="#1d1630">Passive Lookalike + Page Sim · crt.sh CT + DNS</text>
+  <text x="311" y="477" font-size="12" fill="#1d1630">CycloneDX SBOM + CVE/KEV/EPSS + Self-Deps</text>
+  <text x="311" y="495" font-size="11" fill="#b3261e">SVG Dependency Graph · JSON/CSV Tickets</text>
+
+  <!-- Gateway to Modules -->
+  <line x1="238" y1="260" x2="293" y2="130" stroke="#4a2a7a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="238" y1="274" x2="293" y2="240" stroke="#4a2a7a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="238" y1="288" x2="293" y2="350" stroke="#4a2a7a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="238" y1="305" x2="293" y2="462" stroke="#4a2a7a" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- Shared Brain & Persistence -->
+  <rect x="665" y="100" width="285" height="164" rx="10" fill="#ffffff" stroke="#4a2a7a" stroke-width="2"/>
+  <text x="683" y="128" font-size="15" font-weight="700" fill="#4a2a7a">Shared Core (app/brain.py)</text>
+  <text x="683" y="152" font-size="12" fill="#1d1630">• google-genai SDK (retry + timeout)</text>
+  <text x="683" y="172" font-size="12" fill="#1d1630">• PII Masking (Card/Aadhaar/PAN)</text>
+  <text x="683" y="192" font-size="12" fill="#1d1630">• Prompt-Injection Guardrail</text>
+  <text x="683" y="212" font-size="12" fill="#1d1630">• Disk-Cached Hybrid RAG Index</text>
+  <text x="683" y="232" font-size="12" fill="#1d1630">• Event Bus &amp; Audit Logger</text>
+
+  <rect x="665" y="294" width="285" height="114" rx="10" fill="#ffffff" stroke="#4a2a7a" stroke-width="2"/>
+  <text x="683" y="320" font-size="15" font-weight="700" fill="#4a2a7a">SQLite Store (app/store.py)</text>
+  <text x="683" y="344" font-size="12" fill="#1d1630">• events &amp; audit_log (+ audit.jsonl)</text>
+  <text x="683" y="364" font-size="12" fill="#1d1630">• chat_sessions &amp; voice_sessions</text>
+  <text x="683" y="384" font-size="12" fill="#1d1630">• ipo_drafts &amp; CRM tickets (.jsonl)</text>
+
+  <rect x="665" y="432" width="285" height="80" rx="10" fill="#f1ecf8" stroke="#4a2a7a" stroke-width="1.5" stroke-dasharray="5,4"/>
+  <text x="683" y="458" font-size="14" font-weight="700" fill="#4a2a7a">Google Gemini API</text>
+  <text x="683" y="478" font-size="12" fill="#1d1630">gemini-2.5-flash (text, JSON, audio)</text>
+  <text x="683" y="496" font-size="12" fill="#1d1630">gemini-embedding-001 (RAG vectors)</text>
+
+  <line x1="808" y1="264" x2="808" y2="292" stroke="#4a2a7a" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="808" y1="408" x2="808" y2="430" stroke="#4a2a7a" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+  <!-- Modules to Brain -->
+  <line x1="600" y1="130" x2="663" y2="155" stroke="#4a2a7a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="600" y1="240" x2="663" y2="185" stroke="#4a2a7a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="600" y1="350" x2="663" y2="215" stroke="#4a2a7a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="600" y1="462" x2="663" y2="245" stroke="#4a2a7a" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Connected Loops Callout -->
+  <path d="M 295 452 C 252 452, 252 142, 293 142" fill="none" stroke="#b3261e" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <path d="M 295 442 C 266 442, 266 258, 293 258" fill="none" stroke="#b3261e" stroke-width="2" marker-end="url(#arrow-red)"/>
+  <path d="M 447 414 L 447 398" fill="none" stroke="#b86b00" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <text x="28" y="388" font-size="12" font-weight="700" fill="#b3261e">Connected Loops:</text>
+  <text x="28" y="408" font-size="11" fill="#1d1630">1. Phishing alert → Chat banner &amp; Link Check</text>
+  <text x="28" y="426" font-size="11" fill="#1d1630">2. Phishing alert → Voice Step-Up Auth Bar</text>
+  <text x="28" y="444" font-size="11" fill="#1d1630">3. Suspicious SMS report → Security Feed</text>
+  <text x="28" y="462" font-size="11" fill="#1d1630">4. Security events → IPO Cyber Risk Lens</text>
+</svg>

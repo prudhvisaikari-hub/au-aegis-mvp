@@ -13,7 +13,18 @@ STORE = create_store(ROOT)
 MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 EMB = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
 OFFICIAL = os.getenv("OFFICIAL_DOMAIN", "aubank.in")
+GEMINI_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_MS", "30000"))
+GEMINI_MAX_RETRIES = int(os.getenv("GEMINI_MAX_RETRIES", "3"))
+GEMINI_RETRY_BASE_SEC = float(os.getenv("GEMINI_RETRY_BASE_SEC", "0.5"))
 _client = None
+
+
+def _model() -> str:
+    return os.getenv("GEMINI_MODEL", MODEL)
+
+
+def _embed_model() -> str:
+    return os.getenv("GEMINI_EMBED_MODEL", EMB)
 
 
 def is_gemini_configured() -> bool:
@@ -28,7 +39,8 @@ def client():
         raise HTTPException(503, "GEMINI_API_KEY is not set. Add it to .env and restart.")
     if _client is None:
         from google import genai
-        _client = genai.Client(api_key=key)
+        from google.genai import types
+        _client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))
     return _client
 
 # ---------- guardrails ----------
@@ -137,6 +149,40 @@ def _demo_fallback_llm(module: str, system: str, prompt: str, as_json: bool = Fa
     return "Based on AU Bank sample KB [1], never share your OTP, PIN, or card details via unknown links. Contact official customer care if needed."
 
 
+def _classify_gemini_error(exc: Exception) -> tuple[bool, HTTPException]:
+    """Return (is_retryable, sanitized_http_exception) for Gemini API failures."""
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    msg = redact_sensitive(str(exc)).lower()
+    if code in (401, 403) or "api key not valid" in msg or "api_key_invalid" in msg or "permission_denied" in msg:
+        return False, HTTPException(503, "Gemini API key is invalid or unauthorized. Check GEMINI_API_KEY in .env.")
+    if code == 429 or "resource_exhausted" in msg or "quota" in msg or "rate limit" in msg:
+        return True, HTTPException(503, "Gemini API quota or rate limit exceeded. Please try again shortly.")
+    if code in (500, 502, 503, 504) or isinstance(exc, (TimeoutError, ConnectionError)) or "timed out" in msg or "timeout" in msg:
+        return True, HTTPException(504, "Gemini API request timed out or is temporarily unavailable. Please retry.")
+    return False, HTTPException(502, f"Gemini API call failed ({type(exc).__name__}).")
+
+
+def _with_gemini_retry(op_name: str, fn):
+    """Execute a Gemini SDK operation with exponential backoff on rate limits and transient errors."""
+    attempts = max(1, GEMINI_MAX_RETRIES)
+    last_http = None
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except HTTPException:
+            raise
+        except Exception as exc:
+            retryable, http_exc = _classify_gemini_error(exc)
+            last_http = http_exc
+            if not retryable or attempt >= attempts - 1:
+                logger.warning(f"Gemini {op_name} failed: {http_exc.detail}")
+                raise http_exc from exc
+            delay = GEMINI_RETRY_BASE_SEC * (2 ** attempt)
+            logger.info(f"Retrying Gemini {op_name} in {delay:.2f}s (attempt {attempt + 1}/{attempts})")
+            time.sleep(delay)
+    raise last_http or HTTPException(503, "Gemini API unavailable.")
+
+
 def llm(module, system, prompt, as_json=False, audio=None):
     if not is_gemini_configured() and os.getenv("AEGIS_DEMO_FALLBACK") == "1":
         audit(module, "llm_demo_fallback", latency=0.0)
@@ -145,11 +191,14 @@ def llm(module, system, prompt, as_json=False, audio=None):
     parts = [types.Part.from_text(text=mask_pii(prompt))]
     if audio:
         parts.insert(0, types.Part.from_bytes(data=audio[0], mime_type=audio[1]))
-    cfg = types.GenerateContentConfig(system_instruction=system,
-                                      response_mime_type="application/json" if as_json else None)
+    cfg = types.GenerateContentConfig(
+        system_instruction=system,
+        response_mime_type="application/json" if as_json else None,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+    )
     t0 = time.time()
-    r = client().models.generate_content(model=MODEL, contents=parts, config=cfg)
-    audit(module, "llm_call", latency=round(time.time() - t0, 2))
+    r = _with_gemini_retry("generate_content", lambda: client().models.generate_content(model=_model(), contents=parts, config=cfg))
+    audit(module, "llm_call", latency=round(time.time() - t0, 2), model=_model())
     txt = r.text or ""
     if as_json:
         try:
@@ -170,13 +219,24 @@ def llm_stream(module, system, prompt):
         return
     from google.genai import types
     parts = [types.Part.from_text(text=mask_pii(prompt))]
-    cfg = types.GenerateContentConfig(system_instruction=system)
+    cfg = types.GenerateContentConfig(
+        system_instruction=system,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+    )
     t0 = time.time()
-    for chunk in client().models.generate_content_stream(model=MODEL, contents=parts, config=cfg):
-        delta = getattr(chunk, "text", None) or ""
-        if delta:
-            yield delta
-    audit(module, "llm_stream", latency=round(time.time() - t0, 2))
+    stream = _with_gemini_retry(
+        "generate_content_stream",
+        lambda: client().models.generate_content_stream(model=_model(), contents=parts, config=cfg),
+    )
+    try:
+        for chunk in stream:
+            delta = getattr(chunk, "text", None) or ""
+            if delta:
+                yield delta
+    except Exception as exc:
+        _, http_exc = _classify_gemini_error(exc)
+        raise http_exc from exc
+    audit(module, "llm_stream", latency=round(time.time() - t0, 2), model=_model())
 
 
 # ---------- RAG ----------
@@ -263,14 +323,19 @@ def _load():
     if kb_dir.exists():
         for f in sorted(kb_dir.glob("*.md")):
             _chunks.extend(_parse_kb_file(f))
-    h = hashlib.sha256(EMB.encode("utf-8"))
+    h = hashlib.sha256(_embed_model().encode("utf-8"))
     for c in _chunks:
         h.update(c["text"].encode("utf-8"))
     _kb_hash = h.hexdigest()
 
 
 def _embed(texts):
-    r = client().models.embed_content(model=EMB, contents=texts)
+    from google.genai import types
+    cfg = types.EmbedContentConfig(http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS))
+    r = _with_gemini_retry(
+        "embed_content",
+        lambda: client().models.embed_content(model=_embed_model(), contents=texts, config=cfg),
+    )
     return np.array([e.values for e in r.embeddings], dtype="float32")
 
 

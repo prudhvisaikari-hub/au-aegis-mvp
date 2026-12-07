@@ -1,4 +1,7 @@
 """Module 3: multilingual voice agent. Gemini does ASR + intent + reply; credentials and policy stay local."""
+import base64
+import hashlib
+import hmac
 import json
 import re
 import time
@@ -323,3 +326,18 @@ def telephony_turn(provider: str, call_sid: str, caller: str, speech_text: str =
         }
     out = turn(call_sid, mobile, text=utterance)
     return {"provider": provider, "call_sid": call_sid, **out}
+
+
+def compute_twilio_signature(url: str, params: dict, auth_token: str) -> str:
+    """Compute standard Twilio X-Twilio-Signature (Base64 HMAC-SHA1 over URL + sorted key/value pairs)."""
+    payload = url + "".join(f"{k}{params[k]}" for k in sorted(params.keys()))
+    digest = hmac.new(auth_token.encode("utf-8"), payload.encode("utf-8"), hashlib.sha1).digest()
+    return base64.b64encode(digest).decode("ascii")
+
+
+def verify_twilio_signature(url: str, params: dict, signature: str, auth_token: str) -> bool:
+    """Verify X-Twilio-Signature using constant-time comparison."""
+    if not signature or not auth_token:
+        return False
+    expected = compute_twilio_signature(url, params, auth_token)
+    return hmac.compare_digest(signature.strip(), expected)

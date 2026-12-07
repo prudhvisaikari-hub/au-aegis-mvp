@@ -9,7 +9,7 @@ if str(ROOT) not in sys.path:
 
 @pytest.fixture(autouse=True)
 def reset_in_memory_state(tmp_path_factory):
-    from app import brain, chat, voice, ipo, main
+    from app import auth, brain, chat, voice, ipo, main
     from app.store import SQLiteStore
     test_db = tmp_path_factory.mktemp("db") / "test_aegis.db"
     test_store = SQLiteStore(test_db)
@@ -24,6 +24,7 @@ def reset_in_memory_state(tmp_path_factory):
     voice.CUSTOMERS["9999900001"]["blocked"] = False
     ipo.NOTES.clear()
     main._RATE_BUCKETS.clear()
+    auth._FAILED_LOGINS.clear()
     brain.reload_kb()
     yield
     brain.reload_kb()

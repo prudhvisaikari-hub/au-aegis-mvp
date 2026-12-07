@@ -26,8 +26,8 @@ ISSUE_SCHEMA = """Return JSON: {
 
 FIN_SCHEMA = """Return JSON: {
 "unit_note": str,
-"financials": [{"year": str, "revenue_cr": num, "ebitda_cr": num, "pat_cr": num, "source_page": int}]
-} Amounts in INR crore. Order chronologically (oldest to latest). Include exact [p.N] source_page per row."""
+"financials": [{"year": str, "revenue_cr": num, "ebitda_cr": num, "pat_cr": num, "unit": str, "restated": bool, "source_page": int}]
+} Convert or report unit ("INR crore", "INR lakhs", or "INR million"). Order chronologically (oldest to latest). Include exact [p.N] source_page per row."""
 
 PROMOTER_SCHEMA = """Return JSON: {
 "promoters": [{"name": str, "role": str, "pre_issue_pct": num, "source_page": int}]
@@ -113,13 +113,17 @@ def read(name: str, data: bytes) -> str:
 
 
 def _select_pages(pages: list[dict], keywords: tuple[str, ...], max_chars: int = 24000) -> str:
-    scored = []
+    raw_scores = []
     for idx, p in enumerate(pages):
         low = p["text"].lower()
         hits = sum(low.count(k) for k in keywords)
-        # Keep page 1 in context for general metadata + prioritize keyword hits
         score = hits * 10 + (3 if idx == 0 else 0)
-        scored.append((score, p["page"], p["text"]))
+        raw_scores.append(score)
+    # Boost continuation pages immediately following a high-scoring page (split tables)
+    scored = []
+    for idx, p in enumerate(pages):
+        boost = 6 if (idx > 0 and raw_scores[idx - 1] >= 10) else 0
+        scored.append((raw_scores[idx] + boost, p["page"], p["text"]))
     scored.sort(key=lambda x: (-x[0], x[1]))
     chosen, total = [], 0
     for _, pnum, ptxt in scored:
@@ -130,6 +134,43 @@ def _select_pages(pages: list[dict], keywords: tuple[str, ...], max_chars: int =
         total += len(entry)
     chosen.sort(key=lambda x: x[0])
     return "\n\n".join(e for _, e in chosen)
+
+
+def _unit_divisor(unit_str: str) -> tuple[float, str]:
+    u = (unit_str or "").lower()
+    if ("lakh" in u or "lac" in u) and "crore" not in u:
+        return 100.0, "INR lakhs"
+    if "million" in u and "crore" not in u:
+        return 10.0, "INR million"
+    return 1.0, ""
+
+
+def normalize_units(x: dict) -> tuple[dict, list[dict]]:
+    """Normalize financial figures reported in lakhs or millions into INR crores."""
+    notes = []
+    out = dict(x)
+    table_div, table_unit = _unit_divisor(out.get("unit_note") or "")
+    norm_rows = []
+    for row in out.get("financials") or []:
+        r = dict(row)
+        row_div, row_unit = _unit_divisor(r.get("unit") or "")
+        div = row_div if row_div != 1.0 else table_div
+        src_u = row_unit or table_unit
+        if div != 1.0:
+            for k in ("revenue_cr", "ebitda_cr", "pat_cr"):
+                if isinstance(r.get(k), (int, float)):
+                    r[k] = round(float(r[k]) / div, 2)
+            r["unit"] = "INR crore"
+            notes.append({
+                "level": "info",
+                "field": f"financials.{r.get('year', '?')}",
+                "message": f"Normalized {r.get('year', '?')} from {src_u} to INR crore (/{int(div)}).",
+            })
+        norm_rows.append(r)
+    if table_div != 1.0:
+        out["unit_note"] = f"INR crore (normalized from {table_unit})"
+    out["financials"] = norm_rows
+    return out, notes
 
 
 def validate_extracted(x: dict) -> list[dict]:
@@ -341,6 +382,8 @@ def _write_docx(path: Path, x: dict, v: dict, memo: str, cyber: list, status: st
         d.add_paragraph("Platform Cyber / Third-Party Signals:")
         for c in cyber:
             d.add_paragraph(json.dumps(c, default=str), style="List Bullet")
+    else:
+        d.add_paragraph("No active platform cyber or third-party phishing signals were recorded for this issuer at draft generation time.")
 
     d.add_heading("8. Source Index & Validation", level=1)
     for chk in x.get("validations") or []:
@@ -354,7 +397,7 @@ def _write_docx(path: Path, x: dict, v: dict, memo: str, cyber: list, status: st
 def generate(name, data, peer_pe=25.0, brand="", initial_status="In Review"):
     pages = read_pages(name, data)
     issue_ctx = _select_pages(pages, ("price band", "issue size", "fresh issue", "offer for sale", "shares", "net debt", "objects", "company"))
-    fin_ctx = _select_pages(pages, ("revenue", "ebitda", "profit", "pat", "restated", "fy", "financial", "crore"))
+    fin_ctx = _select_pages(pages, ("revenue", "ebitda", "profit", "pat", "restated", "fy", "financial", "crore", "lakh", "lakhs", "million"))
     prom_ctx = _select_pages(pages, ("promoter", "managing director", "shareholding", "board", "founder"))
     risk_ctx = _select_pages(pages, ("risk factor", "risks", "cyber", "litigation", "regulatory", "dependency", "compliance"))
 
@@ -371,7 +414,8 @@ def generate(name, data, peer_pe=25.0, brand="", initial_status="In Review"):
         "promoters": x_prom.get("promoters") or [],
         "risks": x_risk.get("risks") or x_issue.get("risks") or [],
     }
-    x["validations"] = validate_extracted(x)
+    x, norm_notes = normalize_units(x)
+    x["validations"] = norm_notes + validate_extracted(x)
     v = valuation(x, peer_pe)
 
     cyber = [e for e in recent_events(50) if brand and brand.lower() in json.dumps(e).lower()][-5:]
