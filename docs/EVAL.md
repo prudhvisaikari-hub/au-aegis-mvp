@@ -53,8 +53,8 @@ Dataset: 10 scripted turns across `en-IN`, `hi-Latn`, and `hi-IN` (smalltalk, KB
 | **Turns evaluated** | 10 |
 | **Intent routing accuracy** | **1.000** (10 / 10) |
 | **Auth-ladder & policy correctness** | **1.000** (10 / 10) |
-| **Turn latency (median)** | **9.05 ms** *(local FastAPI + SQLite + stub NLU)* |
-| **Turn latency (p95)** | **248.9 ms** *(cold KB load on first `info` turn)* |
+| **Turn latency (median)** | **16.75 ms** *(local FastAPI + SQLite + audio WAV upload + stub NLU)* |
+| **Turn latency (p95)** | **503.2 ms** *(cold KB load on first `info` turn)* |
 
 **What was verified vs still pending:** Spoken-digit parsing (`"one two three four five six"`, `"ek do teen char paanch chhe"`), L0/L1/L2 escalation, high-risk transfer blocking, and call summary creation are verified locally. End-to-end audio ASR latency (`webm`/`ogg` via Gemini) and live Hindi/Tamil reply translation require `GEMINI_API_KEY`.
 

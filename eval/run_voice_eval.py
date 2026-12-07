@@ -5,12 +5,15 @@ Usage:
 """
 import argparse
 import datetime
+import io
 import json
 import math
 import os
 import statistics
+import struct
 import sys
 import tempfile
+import wave
 from pathlib import Path
 from fastapi.testclient import TestClient
 
@@ -36,9 +39,25 @@ SCRIPTED_TURNS = [
 ]
 
 
+def _tiny_wav_bytes(seconds: float = 0.4, sample_rate: int = 16000) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        frames = bytearray()
+        for i in range(int(seconds * sample_rate)):
+            val = int(10000 * math.sin(2 * math.pi * 440 * i / sample_rate))
+            frames.extend(struct.pack("<h", val))
+        wf.writeframes(bytes(frames))
+    return buf.getvalue()
+
+
 def _deterministic_classifier(module, system, prompt, as_json=False, audio=None):
     low = prompt.lower()
     if module == "voice" and as_json:
+        if audio:
+            return {"intent": "smalltalk", "lang": "en-IN", "text": "Hello"}
         if "hello" in low or "morning" in low:
             return {"intent": "smalltalk", "lang": "en-IN", "text": prompt}
         if "balance" in low:
@@ -80,10 +99,18 @@ def evaluate(live: bool = False):
             auth_ok = 0
 
             for turn in SCRIPTED_TURNS:
-                r = client.post(
-                    "/api/voice/turn",
-                    data={"sid": turn["sid"], "mobile": "9999900001", "text": turn["text"]},
-                )
+                if turn["id"] == "v01" and not live:
+                    # Also exercise audio upload path on v01
+                    r = client.post(
+                        "/api/voice/turn",
+                        data={"sid": turn["sid"], "mobile": "9999900001"},
+                        files={"audio": ("hello.wav", _tiny_wav_bytes(), "audio/wav")},
+                    )
+                else:
+                    r = client.post(
+                        "/api/voice/turn",
+                        data={"sid": turn["sid"], "mobile": "9999900001", "text": turn["text"]},
+                    )
                 body = r.json()
                 lat = float(body.get("latency_ms", 0.0))
                 latencies.append(lat)

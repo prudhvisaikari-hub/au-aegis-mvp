@@ -79,7 +79,7 @@
 - **Verified Numbers (from `docs/EVAL.md`):**
   - **Pytest suite:** **35 passed, 4 skipped** (live Gemini smoke tests skipped because `GEMINI_API_KEY` is not yet configured).
   - **Chat offline RAG & guardrails (34 cases):** **1.000** retrieval (`27/27`), **1.000** citation URL validity (`30/30`), **1.000** injection/off-topic refusal (`8/8`), **1.000** language detection (`34/34`).
-  - **Voice deterministic policy eval (10 turns):** **1.000** intent & auth-ladder accuracy (`10/10`), **9.05 ms** median / **248.9 ms** p95 local turn latency.
+  - **Voice deterministic policy eval (10 turns):** **1.000** intent & auth-ladder accuracy (`10/10`), **16.75 ms** median / **503.2 ms** p95 local turn latency.
   - **IPO messy PDF unit normalization:** **12/12** INR-lakhs figures normalized to crores; **5/5** pages & **4/4** anomaly checks verified.
 - **[TARGET] Production Benchmarks (Not Yet Measured):**
   - **[TARGET]** Live Gemini end-to-end voice turn latency `< 2.0 s` under Indian-region Vertex AI deployment.

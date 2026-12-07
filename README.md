@@ -46,7 +46,7 @@ Full breakdown in [`docs/EVAL.md`](docs/EVAL.md).
 
 - **Automated Tests (`pytest -q tests`)**: **35 passed, 4 skipped** (`test_gemini_smoke.py` skipped because `GEMINI_API_KEY` was not set).
 - **Chat Evaluation (`eval/run_chat_eval.py`, 34 cases, offline mode)**: Retrieval **1.000** (`27/27`), Citation metadata validity **1.000** (`30/30`), Offline answer match **1.000** (`26/26`), Refusal & prompt-injection resistance **1.000** (`8/8`), Language detection **1.000** (`34/34`).
-- **Voice Evaluation (`eval/run_voice_eval.py`, 10 turns, local stub NLU)**: Intent accuracy **1.000** (`10/10`), Auth-ladder correctness **1.000** (`10/10`), Turn latency **9.05 ms** median / **248.9 ms** p95.
+- **Voice Evaluation (`eval/run_voice_eval.py`, 10 turns, local stub NLU)**: Intent accuracy **1.000** (`10/10`), Auth-ladder correctness **1.000** (`10/10`), Turn latency **16.75 ms** median / **503.2 ms** p95.
 - **IPO Stress-Test (`tests/test_ipo_module.py`)**: Verified 5-page multi-column split-table synthetic PDF with **12/12** INR-lakhs figures normalized to INR crores and **100%** live Excel formulas.
 
 ## Configuration

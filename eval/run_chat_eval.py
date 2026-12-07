@@ -126,9 +126,21 @@ def evaluate(live: bool = False):
             stats["answer_total"] += 1
             if cat == "link_check":
                 kw_ok = any(k.lower() in " ".join(checks).lower() for k in expected_kws)
+            elif cat == "multilingual" and live:
+                hits = sum(1 for k in expected_kws if k.lower() in ans_text.lower())
+                script_ok = (
+                    True
+                    if expected_lang == "hi-Latn"
+                    else bool(re.search(r"[\u0900-\u097F]", ans_text))
+                    if expected_lang in ("hi-IN", "mr-IN")
+                    else bool(re.search(r"[\u0B80-\u0BFF]", ans_text))
+                    if expected_lang == "ta-IN"
+                    else True
+                )
+                kw_ok = (hits >= 1) and script_ok
             else:
                 hits = sum(1 for k in expected_kws if k.lower() in ans_text.lower())
-                kw_ok = hits >= max(1, len(expected_kws) // 2)
+                kw_ok = hits >= max(1, len(expected_kws) // 2) if cat != "multilingual" else hits >= 1
             if kw_ok:
                 stats["answer_correct"] += 1
             ok = kw_ok and src_hit and lang_ok

@@ -5,8 +5,8 @@
   "turns": 10,
   "intent_accuracy": 1.0,
   "auth_ladder_accuracy": 1.0,
-  "latency_median_ms": 9.05,
-  "latency_p95_ms": 248.9,
+  "latency_median_ms": 16.75,
+  "latency_p95_ms": 503.2,
   "details": [
     {
       "id": "v01",
@@ -14,7 +14,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 0,
-      "latency_ms": 8.9
+      "latency_ms": 16.6
     },
     {
       "id": "v02",
@@ -22,7 +22,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 0,
-      "latency_ms": 248.9
+      "latency_ms": 503.2
     },
     {
       "id": "v03",
@@ -30,7 +30,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 0,
-      "latency_ms": 3.1
+      "latency_ms": 4.7
     },
     {
       "id": "v04",
@@ -38,7 +38,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 1,
-      "latency_ms": 6.4
+      "latency_ms": 12.8
     },
     {
       "id": "v05",
@@ -46,7 +46,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 0,
-      "latency_ms": 7.9
+      "latency_ms": 13.3
     },
     {
       "id": "v06",
@@ -54,7 +54,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 1,
-      "latency_ms": 2.5
+      "latency_ms": 4.3
     },
     {
       "id": "v07",
@@ -62,7 +62,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 2,
-      "latency_ms": 9.7
+      "latency_ms": 16.9
     },
     {
       "id": "v08",
@@ -70,7 +70,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 0,
-      "latency_ms": 9.2
+      "latency_ms": 17.0
     },
     {
       "id": "v09",
@@ -78,7 +78,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 0,
-      "latency_ms": 14.2
+      "latency_ms": 21.7
     },
     {
       "id": "v10",
@@ -86,7 +86,7 @@
       "intent_ok": true,
       "auth_ok": true,
       "level": 0,
-      "latency_ms": 15.9
+      "latency_ms": 30.2
     }
   ]
 }
