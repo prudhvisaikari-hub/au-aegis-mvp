@@ -66,41 +66,41 @@ MESSY_SYNTHETIC_PAGES = [
     (
         "SYNTHETIC SAMPLE DOCUMENT - MESSY MULTI-COLUMN FIXTURE",
         [
-            ("Company: Bharat FinGrid Technologies Ltd (Synthetic)", "Book Running Lead Manager: Sample Capital Advisors"),
-            ("Price Band: INR 140 to INR 150 per share", "Issue Size: INR 600 crore (Fresh 400 cr / OFS 200 cr)"),
+            ("Company: Bharat FinGrid Technologies Ltd (Synthetic)", "BRLM: Sample Capital Advisors"),
+            ("Price Band: INR 140 to INR 150 per share", "Issue Size: INR 600 crore (Fresh 400 / OFS 200)"),
             ("Post-Issue Shares: 12.0 crore", "Pre-issue Net Debt: INR 45 crore"),
-            ("Business: Core banking middleware and UPI switch.", "Registered Office: Jaipur, Rajasthan (Synthetic)"),
+            ("Business: Core banking middleware and UPI switch.", "Office: Jaipur, Rajasthan (Synthetic)"),
         ],
     ),
     (
         "SYNTHETIC SAMPLE DOCUMENT - PROMOTERS & SHAREHOLDING",
         [
-            ("Promoter 1: Meera Nair (Synthetic) — Chairperson", "Pre-issue Shareholding: 38.0%"),
-            ("Promoter 2: Rohan Kulkarni (Synthetic) — MD & CEO", "Pre-issue Shareholding: 24.5%"),
+            ("Promoter 1: Meera Nair (Synthetic) - Chairperson", "Pre-issue Shareholding: 38.0%"),
+            ("Promoter 2: Rohan Kulkarni (Synthetic) - MD & CEO", "Pre-issue Shareholding: 24.5%"),
             ("Employee Stock Option Pool: 4.0%", "Public Shareholders: 33.5%"),
         ],
     ),
     (
         "SYNTHETIC SAMPLE DOCUMENT - RESTATED FINANCIALS PART 1 (IN INR LAKHS)",
         [
-            ("Note: Figures on this page are reported in INR lakhs", "Audit Status: Restated Consolidated"),
-            ("FY22 | Revenue: 31,500 lakhs | EBITDA: 5,400 lakhs | PAT: 2,800 lakhs", ""),
-            ("FY23 | Revenue: 42,000 lakhs | EBITDA: 8,400 lakhs | PAT: 4,800 lakhs", "(Table continues on next page...)"),
+            ("Note: Figures reported in INR lakhs", "Audit Status: Restated Consolidated"),
+            ("FY22 | Rev: 31,500 lakhs | EBITDA: 5,400 lakhs | PAT: 2,800 lakhs", "Restated"),
+            ("FY23 | Rev: 42,000 lakhs | EBITDA: 8,400 lakhs | PAT: 4,800 lakhs", "(Continued on p.4)"),
         ],
     ),
     (
-        "SYNTHETIC SAMPLE DOCUMENT - RESTATED FINANCIALS PART 2 (CONTINUED IN INR LAKHS)",
+        "SYNTHETIC SAMPLE DOCUMENT - RESTATED FINANCIALS PART 2 (IN INR LAKHS)",
         [
-            ("Continued from Page 3 — Restated Consolidated (INR lakhs)", "100 lakhs = 1 crore"),
-            ("FY24 | Revenue: 58,000 lakhs | EBITDA: 12,800 lakhs | PAT: 7,800 lakhs", "Restated for accounting policy change"),
-            ("FY25 | Revenue: 76,500 lakhs | EBITDA: 18,000 lakhs | PAT: 11,400 lakhs", "Latest audited restated year"),
+            ("Continued from Page 3 (INR lakhs)", "100 lakhs = 1 crore"),
+            ("FY24 | Rev: 58,000 lakhs | EBITDA: 12,800 lakhs | PAT: 7,800 lakhs", "Restated figures"),
+            ("FY25 | Rev: 76,500 lakhs | EBITDA: 18,000 lakhs | PAT: 11,400 lakhs", "Latest audited year"),
         ],
     ),
     (
         "SYNTHETIC SAMPLE DOCUMENT - RISK FACTORS & LITIGATION",
         [
-            ("1. Regulatory Risk: RBI digital payment rules may change.", "2. Cyber Risk: Third-party switch downtime or phishing."),
-            ("3. Margin Risk: Cloud compute cost inflation.", "4. Client Concentration: Top 5 banks = 52% revenue."),
+            ("1. Regulatory Risk: RBI digital payment rules.", "2. Cyber Risk: Third-party switch downtime."),
+            ("3. Margin Risk: Cloud compute cost inflation.", "4. Client Concentration: Top 5 banks = 52%."),
         ],
     ),
 ]
@@ -112,14 +112,16 @@ def build_messy_synthetic_drhp_pdf() -> bytes:
     c = canvas.Canvas(buf, pagesize=A4)
     _, height = A4
     for i, (header, rows) in enumerate(MESSY_SYNTHETIC_PAGES):
-        c.drawString(40, height - 48, header)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(36, height - 48, header)
+        c.setFont("Helvetica", 8.5)
         y = height - 80
         for left, right in rows:
-            c.drawString(40, y, left[:56])
+            c.drawString(36, y, left)
             if right:
-                c.drawString(320, y, right[:46])
+                c.drawString(365, y, right)
             y -= 22
-        c.drawString(40, 30, f"Messy Synthetic Page {i+1}")
+        c.drawString(36, 30, f"Messy Synthetic Page {i+1}")
         c.showPage()
     c.save()
     return buf.getvalue()

@@ -8,9 +8,12 @@ if str(ROOT) not in sys.path:
 
 
 @pytest.fixture(autouse=True)
-def reset_in_memory_state(tmp_path_factory):
+def reset_in_memory_state(tmp_path_factory, monkeypatch):
     from app import auth, brain, chat, voice, ipo, main
     from app.store import SQLiteStore
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("AUTH_ANALYST_PASSWORD", "aegis-analyst-demo")
+    monkeypatch.setenv("AUTH_SECURITY_PASSWORD", "aegis-security-demo")
     test_db = tmp_path_factory.mktemp("db") / "test_aegis.db"
     test_store = SQLiteStore(test_db)
     brain.STORE = test_store

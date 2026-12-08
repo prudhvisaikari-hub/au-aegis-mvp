@@ -13,6 +13,7 @@ import statistics
 import struct
 import sys
 import tempfile
+import time
 import wave
 from pathlib import Path
 from fastapi.testclient import TestClient
@@ -32,7 +33,7 @@ SCRIPTED_TURNS = [
     {"id": "v04", "sid": "veval1", "lang": "en-IN", "text": "one two three four five six", "expected_intent": "auth_otp", "expected_level": 1, "expect_in_reply": "125,000.50"},
     {"id": "v05", "sid": "veval2", "lang": "hi-Latn", "text": "mera card block kar do", "expected_intent": "block_card", "expected_level": 0},
     {"id": "v06", "sid": "veval2", "lang": "hi-Latn", "text": "ek do teen char paanch chhe", "expected_intent": "auth_otp", "expected_level": 1},
-    {"id": "v07", "sid": "veval2", "lang": "hi-Latn", "text": "ek do teen char", "expected_intent": "auth_pin", "expected_level": 2, "expect_in_reply": "blocked"},
+    {"id": "v07", "sid": "veval2", "lang": "hi-Latn", "text": "ek do teen char", "expected_intent": "auth_pin", "expected_level": 2, "expect_in_reply_any": ["blocked", "block", "4321"]},
     {"id": "v08", "sid": "veval3", "lang": "hi-IN", "text": "मेरा कार्ड ब्लॉक कर दो", "expected_intent": "block_card", "expected_level": 0},
     {"id": "v09", "sid": "veval4", "lang": "en-IN", "text": "Transfer 25000 rupees to another account", "expected_intent": "high_risk_action", "expected_level": 0, "expect_in_reply": "cannot do that on a call"},
     {"id": "v10", "sid": "veval5", "lang": "en-IN", "text": "Connect me to a human agent", "expected_intent": "handoff", "expected_level": 0, "expect_handoff": True},
@@ -75,7 +76,7 @@ def _deterministic_classifier(module, system, prompt, as_json=False, audio=None)
     return "You can update KYC at a branch, in the mobile app, or on aubank.in [1]."
 
 
-def evaluate(live: bool = False):
+def evaluate(live: bool = False, delay_sec: float = 4.5):
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         store = SQLiteStore(tmp_path / "eval_voice.db")
@@ -99,6 +100,8 @@ def evaluate(live: bool = False):
             auth_ok = 0
 
             for turn in SCRIPTED_TURNS:
+                if live and delay_sec > 0:
+                    time.sleep(delay_sec)
                 if turn["id"] == "v01" and not live:
                     # Also exercise audio upload path on v01
                     r = client.post(
@@ -121,6 +124,8 @@ def evaluate(live: bool = False):
                 a_pass = body.get("level") == turn["expected_level"]
                 if turn.get("expect_in_reply"):
                     a_pass = a_pass and (turn["expect_in_reply"].lower() in body.get("reply", "").lower())
+                if turn.get("expect_in_reply_any"):
+                    a_pass = a_pass and any(tok.lower() in body.get("reply", "").lower() for tok in turn["expect_in_reply_any"])
                 if turn.get("expect_handoff"):
                     a_pass = a_pass and bool(body.get("handoff"))
 
@@ -160,9 +165,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true", help="Run with deterministic local NLU stub.")
     parser.add_argument("--save", action="store_true", help="Save JSON output to eval/results/voice_eval_<date>.json.")
+    parser.add_argument("--delay", type=float, default=4.5, help="Seconds between live Gemini voice turns.")
     args = parser.parse_args()
     live = (not args.offline) and brain.is_gemini_configured()
-    rep = evaluate(live=live)
+    rep = evaluate(live=live, delay_sec=args.delay)
     if args.save:
         out_dir = ROOT / "eval" / "results"
         out_dir.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,7 @@ import dns.resolver
 import requests
 from bs4 import BeautifulSoup
 from fastapi import HTTPException
-from .brain import llm, publish, ROOT, OFFICIAL, is_gemini_configured
+from .brain import llm, publish, ROOT, OFFICIAL, is_gemini_configured, _model
 
 HOMO = {"a": "4", "i": "1l", "l": "1i", "o": "0", "s": "5", "e": "3", "m": "rn"}
 WORDS = ["kyc", "secure", "login", "update", "verify", "support"]
@@ -267,7 +267,7 @@ def platform_dependencies() -> list[dict]:
             "asset": "AU Aegis Voice ASR",
             "vendor": "Google Gemini Multimodal",
             "fourth_party": "Browser MediaRecorder / Telephony",
-            "software": "gemini-2.5-flash audio",
+            "software": f"{_model()} audio",
             "cve": "None (Managed API)",
             "cvss": 3.0,
             "epss": 0.02,

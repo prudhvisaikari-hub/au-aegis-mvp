@@ -7,10 +7,10 @@ from fastapi import HTTPException
 from .logging_cfg import logger, redact_sensitive
 from .store import create_store
 
-load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
 STORE = create_store(ROOT)
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 EMB = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
 OFFICIAL = os.getenv("OFFICIAL_DOMAIN", "aubank.in")
 GEMINI_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_MS", "30000"))
@@ -178,6 +178,10 @@ def _with_gemini_retry(op_name: str, fn):
                 logger.warning(f"Gemini {op_name} failed: {http_exc.detail}")
                 raise http_exc from exc
             delay = GEMINI_RETRY_BASE_SEC * (2 ** attempt)
+            if http_exc.status_code == 503 and "quota" in http_exc.detail.lower() and GEMINI_RETRY_BASE_SEC >= 0.1:
+                m_retry = re.search(r"retry in (\d+(?:\.\d+)?)s", str(exc), re.I)
+                if m_retry:
+                    delay = min(65.0, float(m_retry.group(1)) + 1.0)
             logger.info(f"Retrying Gemini {op_name} in {delay:.2f}s (attempt {attempt + 1}/{attempts})")
             time.sleep(delay)
     raise last_http or HTTPException(503, "Gemini API unavailable.")

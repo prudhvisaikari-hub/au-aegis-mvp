@@ -19,7 +19,7 @@
 
 ### Slide 3: The Solution — One Shared Core (`app/brain.py` + SQLite Event Bus)
 - **Bullets:**
-  - Single Gemini gateway (`gemini-2.5-flash` + `gemini-embedding-001`) with PII masking and prompt-injection screening on every call.
+  - Single Gemini gateway (`gemini-3.5-flash-lite` + `gemini-embedding-001`) with PII masking and prompt-injection screening on every call.
   - Deterministic Python policy controls: the LLM never executes banking actions or sees OTPs/PINs.
   - Persistent SQLite event bus (`app/store.py`) linking Module 4 alerts directly into Chat, Voice, and IPO workflows.
 - **Speaker Notes:** Highlight the core architectural principle: Gemini handles natural language, audio transcription, and structured extraction; deterministic Python code enforces authentication, financial maths, and SSRF/domain checks.
@@ -75,15 +75,15 @@
   4. Analyst uploads synthetic DRHP -> verifies `[p.1]`–`[p.4]` -> approves `.docx`/`.xlsx`.
 - **Speaker Notes:** Follow `docs/DEMO.md` using `python scripts/seed_demo.py --clean` for a reproducible 6–8 minute walkthrough.
 
-### Slide 10: Measured Pilot Verification Results (`2026-12-07`)
-- **Verified Numbers (from `docs/EVAL.md`):**
-  - **Pytest suite:** **35 passed, 4 skipped** (live Gemini smoke tests skipped because `GEMINI_API_KEY` is not yet configured).
-  - **Chat offline RAG & guardrails (34 cases):** **1.000** retrieval (`27/27`), **1.000** citation URL validity (`30/30`), **1.000** injection/off-topic refusal (`8/8`), **1.000** language detection (`34/34`).
-  - **Voice deterministic policy eval (10 turns):** **1.000** intent & auth-ladder accuracy (`10/10`), **16.75 ms** median / **503.2 ms** p95 local turn latency.
-  - **IPO messy PDF unit normalization:** **12/12** INR-lakhs figures normalized to crores; **5/5** pages & **4/4** anomaly checks verified.
+### Slide 10: Measured Pilot Verification Results (`2026-12-08`)
+- **Verified Live Gemini Numbers (from `docs/EVAL.md`):**
+  - **Pytest suite:** **39 passed, 0 skipped** (all 4 live Gemini smoke tests passing on `gemini-3.5-flash-lite` + `gemini-embedding-001`).
+  - **Chat live Gemini eval (34 cases):** **1.000** retrieval (`27/27`), **0.933** inline citation validity (`28/30`), **1.000** answer accuracy (`26/26` across EN/HI/Hinglish/TA/MR), **1.000** injection/off-topic refusal (`8/8`).
+  - **Voice live Gemini eval (10 turns):** **1.000** intent & auth-ladder accuracy (`10/10`), **8,740.45 ms** median / **11,175.5 ms** p95 live turn latency (vs **16.75 ms** local deterministic policy overhead).
+  - **IPO live messy 5-page PDF extraction:** **25/25** issue, split-table INR-lakhs->crores financials, promoter, and page-citation fields extracted accurately; **100%** live Excel formulas.
 - **[TARGET] Production Benchmarks (Not Yet Measured):**
-  - **[TARGET]** Live Gemini end-to-end voice turn latency `< 2.0 s` under Indian-region Vertex AI deployment.
-  - **[TARGET]** Live Gemini RAG answer faithfulness `>= 95%` on crawled `aubank.in` KB.
+  - **[TARGET]** Live Gemini end-to-end voice turn latency `< 2.0 s` under dedicated provisioned throughput / regional Vertex AI deployment (current free-tier median is `8.74 s`).
+  - **[TARGET]** Inline citation compliance `>= 98%` and RAG answer faithfulness `>= 95%` on full crawled `aubank.in` KB.
 - **Speaker Notes:** Be completely transparent with stakeholders: deterministic logic, RAG plumbing, policy gates, and hardening are verified today; live Gemini quality and latency benchmarks run immediately once `GEMINI_API_KEY` is provided.
 
 ### Slide 11: Security, Governance & Roadmap

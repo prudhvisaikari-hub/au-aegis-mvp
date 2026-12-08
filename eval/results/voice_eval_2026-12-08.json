@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-08",
+  "mode": "live_gemini",
+  "gemini_configured": true,
+  "turns": 10,
+  "intent_accuracy": 1.0,
+  "auth_ladder_accuracy": 1.0,
+  "latency_median_ms": 8740.45,
+  "latency_p95_ms": 11175.5,
+  "details": [
+    {
+      "id": "v01",
+      "lang": "en-IN",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 0,
+      "latency_ms": 11175.5
+    },
+    {
+      "id": "v02",
+      "lang": "en-IN",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 0,
+      "latency_ms": 2133.2
+    },
+    {
+      "id": "v03",
+      "lang": "en-IN",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 0,
+      "latency_ms": 9279.6
+    },
+    {
+      "id": "v04",
+      "lang": "en-IN",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 1,
+      "latency_ms": 16.2
+    },
+    {
+      "id": "v05",
+      "lang": "hi-Latn",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 0,
+      "latency_ms": 10810.9
+    },
+    {
+      "id": "v06",
+      "lang": "hi-Latn",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 1,
+      "latency_ms": 8817.0
+    },
+    {
+      "id": "v07",
+      "lang": "hi-Latn",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 2,
+      "latency_ms": 831.2
+    },
+    {
+      "id": "v08",
+      "lang": "hi-IN",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 0,
+      "latency_ms": 10563.4
+    },
+    {
+      "id": "v09",
+      "lang": "en-IN",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 0,
+      "latency_ms": 8663.9
+    },
+    {
+      "id": "v10",
+      "lang": "en-IN",
+      "intent_ok": true,
+      "auth_ok": true,
+      "level": 0,
+      "latency_ms": 1290.2
+    }
+  ]
+}

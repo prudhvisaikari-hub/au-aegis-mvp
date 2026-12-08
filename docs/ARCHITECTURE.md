@@ -27,7 +27,7 @@ flowchart LR
   subgraph Core["Shared Core & Persistence"]
     BR["app/brain.py\nPII Masking · Injection Screen\nGemini Retry/Timeout · Disk Vector Cache"]
     ST["app/store.py (SQLite)\nEvents · Audit Log · Sessions · IPO Drafts"]
-    GEM["Google Gemini API\ngemini-2.5-flash · gemini-embedding-001"]
+    GEM["Google Gemini API\ngemini-3.5-flash-lite · gemini-embedding-001"]
   end
 
   UI --> GW

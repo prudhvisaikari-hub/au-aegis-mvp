@@ -1,6 +1,6 @@
 # AU Aegis (Pilot / Hackathon MVP)
 
-AU Aegis is a unified AI and security pilot platform for banking workflows built on **FastAPI** and the official **`google-genai` SDK** (`gemini-2.5-flash` + `gemini-embedding-001`). Four modules share one guarded core ([`app/brain.py`](app/brain.py) + [`app/store.py`](app/store.py)) so security threats, customer interactions, and IPO due diligence reinforce one another.
+AU Aegis is a unified AI and security pilot platform for banking workflows built on **FastAPI** and the official **`google-genai` SDK** (`gemini-3.5-flash-lite` + `gemini-embedding-001`). Four modules share one guarded core ([`app/brain.py`](app/brain.py) + [`app/store.py`](app/store.py)) so security threats, customer interactions, and IPO due diligence reinforce one another.
 
 ## 5-Command Quickstart
 
@@ -40,21 +40,21 @@ flowchart LR
 3. **Phone Agent (`app/voice.py`)**: Browser `webm`/`ogg` audio ASR via Gemini, English & Hindi spoken-digit parsing (`"ek do teen char"` -> `1234`), deterministic L0/L1/L2 + campaign step-up auth ladder, high-risk transfer blocking, Twilio (`X-Twilio-Signature` HMAC-SHA1) / Exotel webhook adapter (`/api/voice/telephony`), call summary + mock CRM ticket (`outputs/crm_tickets.jsonl`), and per-turn latency display.
 4. **Security (`app/security.py`)**: Passive lookalike permutations, `crt.sh` Certificate Transparency + `dnspython` (`A`, `MX`, `NS`, `TXT`) inventory, SSRF-safe page-similarity scoring, CycloneDX SBOM upload matched against sample CVE/KEV/EPSS data (`data/cve_catalog.json`), platform self-dependency tracking, inline SVG dependency graph, and JSON/CSV ticket export.
 
-## Verified Results (`2026-12-07`)
+## Verified Results (`2026-12-08`)
 
 Full breakdown in [`docs/EVAL.md`](docs/EVAL.md).
 
-- **Automated Tests (`pytest -q tests`)**: **35 passed, 4 skipped** (`test_gemini_smoke.py` skipped because `GEMINI_API_KEY` was not set).
-- **Chat Evaluation (`eval/run_chat_eval.py`, 34 cases, offline mode)**: Retrieval **1.000** (`27/27`), Citation metadata validity **1.000** (`30/30`), Offline answer match **1.000** (`26/26`), Refusal & prompt-injection resistance **1.000** (`8/8`), Language detection **1.000** (`34/34`).
-- **Voice Evaluation (`eval/run_voice_eval.py`, 10 turns, local stub NLU)**: Intent accuracy **1.000** (`10/10`), Auth-ladder correctness **1.000** (`10/10`), Turn latency **16.75 ms** median / **503.2 ms** p95.
-- **IPO Stress-Test (`tests/test_ipo_module.py`)**: Verified 5-page multi-column split-table synthetic PDF with **12/12** INR-lakhs figures normalized to INR crores and **100%** live Excel formulas.
+- **Automated Tests (`pytest -v tests`)**: **39 passed, 0 skipped** (all 4 live Gemini smoke tests passing).
+- **Chat Live Gemini Evaluation (`eval/run_chat_eval.py`, 34 cases)**: Retrieval **1.000** (`27/27`), Inline citation validity **0.933** (`28/30`), Answer accuracy **1.000** (`26/26` across EN/HI/Hinglish/TA/MR), Refusal & prompt-injection resistance **1.000** (`8/8`), Language detection **1.000** (`34/34`).
+- **Voice Live Gemini Evaluation (`eval/run_voice_eval.py`, 10 turns)**: Intent accuracy **1.000** (`10/10`), Auth-ladder correctness **1.000** (`10/10`), Live turn latency **8,740.45 ms** median / **11,175.5 ms** p95 (local policy overhead **16.75 ms** median offline).
+- **IPO Live & Stress-Test (`tests/test_ipo_module.py`)**: Verified 5-page multi-column split-table INR-lakhs synthetic PDF on live Gemini (**25/25** issue, normalized financial, promoter, and page-citation fields accurate; **100%** live Excel formulas).
 
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | *(unset)* | Gemini API key read strictly from env / `.env` |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Generation, JSON extraction, and audio ASR model |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Generation, JSON extraction, and audio ASR model |
 | `GEMINI_EMBED_MODEL` | `gemini-embedding-001` | Embedding model for hybrid RAG |
 | `GEMINI_TIMEOUT_MS` | `30000` | Per-call Gemini HTTP timeout (ms) |
 | `GEMINI_MAX_RETRIES` | `3` | Retry attempts with exponential backoff on `429`/transient errors |
@@ -92,7 +92,7 @@ Full breakdown in [`docs/EVAL.md`](docs/EVAL.md).
 
 ## Limitations and Next Steps
 
-- **Live Gemini key pending**: `GEMINI_API_KEY` was not configured in this environment, so live Gemini generation, embeddings, audio transcription, and `outputs/audit.jsonl` live `llm_call` verification remain unexecuted.
+- **Browser UI Screenshots & `.pptx`**: `chrome_devtools` MCP, Chrome/Edge headless, Playwright, and `python-pptx` were unavailable in the verification environment, so visual screenshots in `docs/screenshots/` and a `.pptx` export remain ungenerated (full HTTP E2E loop was verified against `uvicorn`).
 - **Sample data only**: Customer records (`app/voice.py`), `data/kb/*`, `data/vendors.json`, and `data/cve_catalog.json` are illustrative sample data. Run `scripts/crawl.py` (with authorization) and connect core-banking APIs and live NVD/KEV/EPSS feeds for real use.
 - **Enterprise Auth & Telephony**: Static env credentials must be replaced by SSO/OIDC + MFA in production; `/api/voice/telephony` is a webhook stub requiring a real Twilio/Exotel account and SIP/webhook provisioning.
 - **Compliance**: See [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) for the RBI-aligned engineering vs production gap checklist.

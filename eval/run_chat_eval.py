@@ -9,6 +9,7 @@ import datetime
 import json
 import re
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 from fastapi import HTTPException
@@ -24,7 +25,7 @@ def load_golden(path: Path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def evaluate(live: bool = False):
+def evaluate(live: bool = False, delay_sec: float = 4.3):
     rows = load_golden(ROOT / "eval" / "chat_golden.jsonl")
     by_lang = defaultdict(lambda: {"total": 0, "passed": 0})
     by_cat = defaultdict(lambda: {"total": 0, "passed": 0})
@@ -99,6 +100,8 @@ def evaluate(live: bool = False):
         ctx_text = " ".join(d["text"] for d in docs) + " " + " ".join(checks)
 
         if live:
+            if delay_sec > 0:
+                time.sleep(delay_sec)
             res = chat.answer(f"eval_{qid}", q)
             ans_text = res["answer"]
             has_inline_cite = bool(re.search(r"\[\d+\]", ans_text))
@@ -167,9 +170,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true", help="Run deterministic offline evaluation without Gemini API calls.")
     parser.add_argument("--save", action="store_true", help="Save JSON output to eval/results/chat_eval_<date>.json.")
+    parser.add_argument("--delay", type=float, default=4.3, help="Seconds between live Gemini calls (respects 15 RPM free tier).")
     args = parser.parse_args()
     live = (not args.offline) and brain.is_gemini_configured()
-    report = evaluate(live=live)
+    report = evaluate(live=live, delay_sec=args.delay)
     summary = {k: v for k, v in report.items() if k != "details"}
     summary["retrieval_accuracy"] = round(report["retrieval_hit"] / max(1, report["retrieval_total"]), 3)
     summary["citation_validity"] = round(report["citation_valid"] / max(1, report["citation_total"]), 3)

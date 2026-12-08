@@ -79,7 +79,7 @@
 
   <rect x="665" y="432" width="285" height="80" rx="10" fill="#f1ecf8" stroke="#4a2a7a" stroke-width="1.5" stroke-dasharray="5,4"/>
   <text x="683" y="458" font-size="14" font-weight="700" fill="#4a2a7a">Google Gemini API</text>
-  <text x="683" y="478" font-size="12" fill="#1d1630">gemini-2.5-flash (text, JSON, audio)</text>
+  <text x="683" y="478" font-size="12" fill="#1d1630">gemini-3.5-flash-lite (text, JSON, audio)</text>
   <text x="683" y="496" font-size="12" fill="#1d1630">gemini-embedding-001 (RAG vectors)</text>
 
   <line x1="808" y1="264" x2="808" y2="292" stroke="#4a2a7a" stroke-width="1.8" marker-end="url(#arrow)"/>
