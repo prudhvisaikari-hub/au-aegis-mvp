@@ -146,16 +146,18 @@ def _unit_divisor(unit_str: str) -> tuple[float, str]:
 
 
 def normalize_units(x: dict) -> tuple[dict, list[dict]]:
-    """Normalize financial figures reported in lakhs or millions into INR crores."""
+    """Normalize financial figures reported in lakhs/millions into INR crores and prefer restated rows."""
     notes = []
     out = dict(x)
     table_div, table_unit = _unit_divisor(out.get("unit_note") or "")
     norm_rows = []
     for row in out.get("financials") or []:
         r = dict(row)
-        row_div, row_unit = _unit_divisor(r.get("unit") or "")
-        div = row_div if row_div != 1.0 else table_div
-        src_u = row_unit or table_unit
+        raw_unit = (r.get("unit") or "").strip()
+        if raw_unit:
+            div, src_u = _unit_divisor(raw_unit)
+        else:
+            div, src_u = table_div, table_unit
         if div != 1.0:
             for k in ("revenue_cr", "ebitda_cr", "pat_cr"):
                 if isinstance(r.get(k), (int, float)):
@@ -167,9 +169,32 @@ def normalize_units(x: dict) -> tuple[dict, list[dict]]:
                 "message": f"Normalized {r.get('year', '?')} from {src_u} to INR crore (/{int(div)}).",
             })
         norm_rows.append(r)
+
+    # Deduplicate same fiscal year (preferring restated=True or later row)
+    by_yr: dict[str, dict] = {}
+    order: list[str] = []
+    for r in norm_rows:
+        yr_key = re.sub(r"\s*\(.*?\)", "", str(r.get("year") or "")).strip().upper()
+        if not yr_key:
+            continue
+        if yr_key not in by_yr:
+            by_yr[yr_key] = r
+            order.append(yr_key)
+        else:
+            prev = by_yr[yr_key]
+            if r.get("restated") or not prev.get("restated"):
+                by_yr[yr_key] = r
+                notes.append({
+                    "level": "info",
+                    "field": f"financials.{yr_key}",
+                    "message": f"Used restated/latest {yr_key} figure (p.{r.get('source_page', '?')}) over duplicate row.",
+                })
+    deduped = [by_yr[k] for k in order]
     if table_div != 1.0:
         out["unit_note"] = f"INR crore (normalized from {table_unit})"
-    out["financials"] = norm_rows
+    elif any("Normalized" in n["message"] for n in notes):
+        out["unit_note"] = "INR crore (mixed units normalized)"
+    out["financials"] = deduped
     return out, notes
 
 
@@ -394,6 +419,22 @@ def _write_docx(path: Path, x: dict, v: dict, memo: str, cyber: list, status: st
     d.save(path)
 
 
+def _brand_matches_event(brand: str, ev: dict) -> bool:
+    b = (brand or "").strip().lower()
+    if not b:
+        return False
+    blob = json.dumps(ev, default=str).lower()
+    if b in blob:
+        return True
+    b_compact = re.sub(r"[^a-z0-9]", "", b)
+    blob_compact = re.sub(r"[^a-z0-9]", "", blob)
+    if len(b_compact) >= 2 and b_compact in blob_compact:
+        return True
+    stop = {"ltd", "limited", "inc", "pvt", "bank", "india", "technologies", "tech", "corp"}
+    tokens = [t for t in re.split(r"[^a-z0-9]+", b) if len(t) >= 2 and t not in stop]
+    return any(t in blob for t in tokens)
+
+
 def generate(name, data, peer_pe=25.0, brand="", initial_status="In Review"):
     pages = read_pages(name, data)
     issue_ctx = _select_pages(pages, ("price band", "issue size", "fresh issue", "offer for sale", "shares", "net debt", "objects", "company"))
@@ -418,7 +459,7 @@ def generate(name, data, peer_pe=25.0, brand="", initial_status="In Review"):
     x["validations"] = norm_notes + validate_extracted(x)
     v = valuation(x, peer_pe)
 
-    cyber = [e for e in recent_events(50) if brand and brand.lower() in json.dumps(e).lower()][-5:]
+    cyber = [e for e in recent_events(50) if _brand_matches_event(brand, e)][-5:]
     memo = llm(
         "ipo",
         "You are an equity research analyst drafting an IPO note. Use ONLY supplied facts; cite figures with [p.N]; "

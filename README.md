@@ -44,7 +44,7 @@ flowchart LR
 
 Full breakdown in [`docs/EVAL.md`](docs/EVAL.md).
 
-- **Automated Tests (`pytest -v tests`)**: **39 passed, 0 skipped** (all 4 live Gemini smoke tests passing).
+- **Automated Tests (`pytest -v tests`)**: **40 passed, 0 skipped** (all 4 live Gemini smoke tests passing).
 - **Chat Live Gemini Evaluation (`eval/run_chat_eval.py`, 34 cases)**: Retrieval **1.000** (`27/27`), Inline citation validity **0.933** (`28/30`), Answer accuracy **1.000** (`26/26` across EN/HI/Hinglish/TA/MR), Refusal & prompt-injection resistance **1.000** (`8/8`), Language detection **1.000** (`34/34`).
 - **Voice Live Gemini Evaluation (`eval/run_voice_eval.py`, 10 turns)**: Intent accuracy **1.000** (`10/10`), Auth-ladder correctness **1.000** (`10/10`), Live turn latency **8,740.45 ms** median / **11,175.5 ms** p95 (local policy overhead **16.75 ms** median offline).
 - **IPO Live & Stress-Test (`tests/test_ipo_module.py`)**: Verified 5-page multi-column split-table INR-lakhs synthetic PDF on live Gemini (**25/25** issue, normalized financial, promoter, and page-citation fields accurate; **100%** live Excel formulas).

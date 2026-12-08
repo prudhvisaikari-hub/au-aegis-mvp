@@ -364,11 +364,15 @@ function renderIpo(r){
   const promRows=(x.promoters||[]).map(pr=>`<tr><td>${esc(pr.name)}</td><td>${esc(pr.role)}</td><td>${esc(pr.pre_issue_pct)}%</td><td>${pgBtn(pr.source_page)}</td></tr>`).join("");
   const riskRows=(x.risks||[]).map(rk=>typeof rk==="object"?`<li><b>${esc(rk.category||"Risk")}</b>: ${esc(rk.risk)} ${pgBtn(rk.source_page)}</li>`:`<li>${esc(rk)}</li>`).join("");
   const cyberList=(r.cyber_signals||[]).length?(r.cyber_signals||[]).map(c=>`<li>${esc(c.topic||"signal")}: ${esc(c.domain||c.indicator||JSON.stringify(c))}</li>`).join(""):"<li class='hint'>No active platform cyber or phishing signals recorded for this issuer.</li>";
-  const valWarn=(x.validations||[]).map(w=>`<li class="hint">[${esc(w.level)}] ${esc(w.field)}: ${esc(w.message)}</li>`).join("");
+  const valWarn=(x.validations||[]).map(w=>{const cls=w.level==="error"?"err":w.level==="warning"?"warn-txt":"hint";return `<li class="${cls}" style="${w.level==="warning"?"color:var(--warn);font-weight:500":""}">[${esc(w.level)}] ${esc(w.field)}: ${esc(w.message)}</li>`}).join("");
+  const sens=v.dcf_sensitivity||{};
+  const sensCols=Object.keys(Object.values(sens)[0]||{});
+  const sensHtml=sensCols.length?`<h4>DCF sensitivity (WACC vs terminal growth)</h4><div class="table-wrap"><table><tr><th>WACC \\ g</th>${sensCols.map(g=>`<th>${esc(g)}</th>`).join("")}</tr>`+Object.entries(sens).map(([w,row])=>`<tr><td><b>${esc(w)}</b></td>${sensCols.map(g=>`<td>${esc(row[g])}</td>`).join("")}</tr>`).join("")+"</table></div>":"";
   const pageOpts=Object.keys(pages).sort((a,b)=>Number(a)-Number(b));
   const firstPg=pageOpts[0]||"1";
   const auditHtml=(r.audit_trail||[]).map(a=>`<li>${esc(a.action)} · ${esc(a.actor)} · <b>${esc(a.status)}</b>${a.comment?" — "+esc(a.comment):""}</li>`).join("");
-  $("iout").innerHTML=`<p><b>${esc(x.company)}</b> · <span class="badge">${esc(r.status)}</span> · model hint: <b>${esc(v.verdict_hint)}</b></p>
+  $("iout").innerHTML=`<p><b>${esc(x.company)}</b> ${pgBtn(sp.company)} · <span class="badge">${esc(r.status)}</span> · model hint: <b>${esc(v.verdict_hint)}</b></p>
+  <p class="hint">${esc(x.business_summary||"")} ${pgBtn(sp.business_summary)}</p>
   <div class="grid2">
    <div>
     <h4>Extracted snapshot &amp; valuation</h4>
@@ -379,6 +383,7 @@ function renderIpo(r){
     <tr><td>Net debt (cr)</td><td>${esc(x.net_debt_cr)}</td><td>${pgBtn(sp.net_debt_cr)}</td></tr>
     <tr><td>EPS / Upper P/E / Peer-implied</td><td>${esc(v.eps)} / ${esc(v.pe_at_upper_band)}x / ${esc(v.implied_price_by_peer_pe)}</td><td>-</td></tr>
     <tr><td>DCF (bear / base / bull)</td><td>${esc(v.dcf?.bear)} / ${esc(v.dcf?.base)} / ${esc(v.dcf?.bull)}</td><td>-</td></tr></table></div>
+    ${sensHtml}
     <h4>Financials (${esc(x.unit_note||"INR cr")})</h4>
     <div class="table-wrap"><table><tr><th>Year</th><th>Rev</th><th>EBITDA</th><th>PAT</th><th>Page</th></tr>${finRows}</table></div>
     ${promRows?`<h4>Promoters</h4><div class="table-wrap"><table><tr><th>Name</th><th>Role</th><th>Pre-issue</th><th>Page</th></tr>${promRows}</table></div>`:""}

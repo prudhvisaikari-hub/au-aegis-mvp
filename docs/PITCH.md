@@ -77,7 +77,7 @@
 
 ### Slide 10: Measured Pilot Verification Results (`2026-12-08`)
 - **Verified Live Gemini Numbers (from `docs/EVAL.md`):**
-  - **Pytest suite:** **39 passed, 0 skipped** (all 4 live Gemini smoke tests passing on `gemini-3.5-flash-lite` + `gemini-embedding-001`).
+  - **Pytest suite:** **40 passed, 0 skipped** (all 4 live Gemini smoke tests passing on `gemini-3.5-flash-lite` + `gemini-embedding-001`).
   - **Chat live Gemini eval (34 cases):** **1.000** retrieval (`27/27`), **0.933** inline citation validity (`28/30`), **1.000** answer accuracy (`26/26` across EN/HI/Hinglish/TA/MR), **1.000** injection/off-topic refusal (`8/8`).
   - **Voice live Gemini eval (10 turns):** **1.000** intent & auth-ladder accuracy (`10/10`), **8,740.45 ms** median / **11,175.5 ms** p95 live turn latency (vs **16.75 ms** local deterministic policy overhead).
   - **IPO live messy 5-page PDF extraction:** **25/25** issue, split-table INR-lakhs->crores financials, promoter, and page-citation fields extracted accurately; **100%** live Excel formulas.

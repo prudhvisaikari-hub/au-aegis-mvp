@@ -200,3 +200,26 @@ def test_messy_split_table_and_lakhs_unit_normalization(tmp_path, monkeypatch):
     doc = Document(tmp_path / "outputs" / f"{res['id']}.docx")
     full_docx = "\n".join(p.text for p in doc.paragraphs)
     assert "No active platform cyber or third-party phishing signals" in full_docx
+
+
+def test_mixed_units_restated_dedup_and_brand_matching(tmp_path, monkeypatch):
+    monkeypatch.setattr(ipo, "OUT", tmp_path / "outputs")
+    monkeypatch.setattr(ipo, "DRAFTS_FILE", tmp_path / "outputs" / "ipo_drafts.json")
+
+    raw = {
+        "unit_note": "INR lakhs",
+        "financials": [
+            {"year": "FY23", "revenue_cr": 40000, "ebitda_cr": 8000, "pat_cr": 4500, "unit": "INR lakhs", "restated": False, "source_page": 3},
+            {"year": "FY23 (Restated)", "revenue_cr": 42000, "ebitda_cr": 8400, "pat_cr": 4800, "unit": "INR lakhs", "restated": True, "source_page": 4},
+            {"year": "FY24", "revenue_cr": 580.0, "ebitda_cr": 128.0, "pat_cr": 78.0, "unit": "INR crore", "restated": True, "source_page": 4},
+        ],
+    }
+    norm, notes = ipo.normalize_units(raw)
+    assert len(norm["financials"]) == 2
+    assert norm["financials"][0]["revenue_cr"] == 420.0  # restated FY23 kept & divided by 100
+    assert norm["financials"][1]["revenue_cr"] == 580.0  # explicit INR crore NOT divided by 100
+    assert any("restated" in n["message"].lower() for n in notes)
+
+    # Brand matching across spaces/hyphens for cyber lens
+    assert ipo._brand_matches_event("AU Bank", {"topic": "threat.phishing_domain_detected", "domain": "au-bank-kyc-update.com"}) is True
+    assert ipo._brand_matches_event("AU Bank", {"topic": "threat.phishing_domain_detected", "domain": "unrelated-shop.com"}) is False
